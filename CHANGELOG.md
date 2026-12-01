@@ -14,6 +14,7 @@ All notable changes to this project are documented in this file. The format foll
 - `averager` (2^N sample average using accumulate and shift) with self-checking testbench (15 test cases)
 - `synchronous_fifo` (256 entries, show-ahead read) with self-checking testbench (20 test cases)
 - `pwm_generator` (glitch-free period and duty update, force-off input) with self-checking testbench (10 test cases)
+- `fault_controller` (threshold comparator, latched fault flags, first-event time and value log) with self-checking testbench (22 test cases)
 
 ### Changed
 
