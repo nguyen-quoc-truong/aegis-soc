@@ -71,6 +71,7 @@ Allowed exceptions:
 - Reset is asynchronous and active-low: `always @(posedge iClock, negedge iReset_n)`.
 - Use `<=` in sequential blocks and `=` in combinational blocks.
 - Use `parameter` or `localparam` instead of fixed numbers.
+- Comments may be written in Vietnamese without diacritics, placed beside or above the code they explain.
 
 ## 6. Simulation
 
@@ -84,7 +85,7 @@ Allowed exceptions:
 - Put spaces only around `+` and `-`. Do not put spaces around `*`, `/`, `=`, `==`, `<`, `>`.
 - Always use braces `{}` for `if`, `else`, `for` and `while`, even for one line.
 - Use the macros in `aegis_data_acquisition_controller_registers.h` instead of raw register offsets.
-- Follow the naming rule in section 4 and write comments in English.
+- Follow the naming rule in section 4. Comments may be written in Vietnamese without diacritics.
 
 ## 8. Files Changed by Tools
 
