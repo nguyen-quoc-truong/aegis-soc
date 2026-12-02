@@ -304,7 +304,8 @@ module aegis_data_acquisition_controller( //IP thu thap du lieu va dieu khien, g
             );
         end
     endgenerate
-        always @(posedge iClock, negedge iReset_n) //Khoi tra du lieu doc ve Avalon
+    
+    always @(posedge iClock, negedge iReset_n) //Khoi tra du lieu doc ve Avalon
     begin
         if (~iReset_n) //Reset: du lieu doc ve 0
         begin
