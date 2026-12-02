@@ -15,6 +15,7 @@ All notable changes to this project are documented in this file. The format foll
 - `synchronous_fifo` (256 entries, show-ahead read) with self-checking testbench (20 test cases)
 - `pwm_generator` (glitch-free period and duty update, force-off input) with self-checking testbench (10 test cases)
 - `fault_controller` (threshold comparator, latched fault flags, first-event time and value log) with self-checking testbench (22 test cases)
+- `aegis_data_acquisition_controller` top-level (Avalon-MM register interface, sample timer, read side effects on the second read cycle, interrupt logic, four PWM channels with fail-safe) with self-checking testbench (38 test cases)
 
 ### Changed
 
