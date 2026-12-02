@@ -1,13 +1,32 @@
-module aegis_top(
-	input CLOCK_50,
-	input [3:0] KEY,
-	input [9:0] SW,
-	output [9:0] LEDR
+module aegis_top( //Top-level cua project, noi he thong Nios II ra chan board DE10-Standard
+    input CLOCK_50, //Clock 50 MHz tren board
+    input [3:0] KEY, //4 nut nhan, nhan thi bang 0
+    input [9:0] SW, //10 cong tac gat
+    output [9:0] LEDR, //10 LED do
+    output [6:0] HEX0, //LED 7 doan so 0, doan sang khi bang 0
+    output [6:0] HEX1, //LED 7 doan so 1
+    output [6:0] HEX2, //LED 7 doan so 2
+    output [6:0] HEX3, //LED 7 doan so 3
+    output [6:0] HEX4, //LED 7 doan so 4
+    output [6:0] HEX5, //LED 7 doan so 5
+    output ADC_CONVST, //Chan CONVST cua LTC2308
+    output ADC_SCLK, //Chan SCK cua LTC2308
+    output ADC_DIN, //Chan SDI cua LTC2308, du lieu cau hinh vao ADC
+    input ADC_DOUT, //Chan SDO cua LTC2308, ket qua tu ADC ra
+    output [3:0] GPIO //4 kenh PWM ra header GPIO, chan GPIO_0 den GPIO_3
 );
-	aegis_system aegis_system_instance(
-		.clock_clk	(CLOCK_50),
-		.reset_reset_n	(KEY[0]),
-		.led_export (LEDR),
-		.switch_export (SW)
-	);
+    aegis_system aegis_system_instance( //He thong Nios II tao boi Platform Designer
+        .clock_clk (CLOCK_50), //Clock 50 MHz
+        .reset_reset_n (KEY[0]), //KEY0 la nut reset
+        .led_export (LEDR), //LED do
+        .switch_export (SW), //Cong tac gat
+        .key_export (KEY[3:1]), //KEY3 den KEY1 cho firmware
+        .hex_low_export ({HEX3, HEX2, HEX1, HEX0}), //28 bit: HEX0 o bit 6:0, HEX3 o bit 27:21
+        .hex_high_export ({HEX5, HEX4}), //14 bit: HEX4 o bit 6:0, HEX5 o bit 13:7
+        .adc_convst (ADC_CONVST), //Ra chan CONVST
+        .adc_sck (ADC_SCLK), //Ra chan SCK
+        .adc_sdi (ADC_DIN), //Ra chan SDI
+        .adc_sdo (ADC_DOUT), //Vao tu chan SDO
+        .pwm_pwm (GPIO) //4 kenh PWM
+    );
 endmodule
