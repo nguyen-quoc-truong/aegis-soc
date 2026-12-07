@@ -41,11 +41,19 @@
          type = "int";
       }
    }
+   element control_timer.reset
+   {
+      datum _tags
+      {
+         value = "";
+         type = "String";
+      }
+   }
    element control_timer.s1
    {
       datum baseAddress
       {
-         value = "266368";
+         value = "266432";
          type = "String";
       }
    }
@@ -89,11 +97,19 @@
          type = "int";
       }
    }
+   element hex_high.clk
+   {
+      datum _tags
+      {
+         value = "";
+         type = "String";
+      }
+   }
    element hex_high.s1
    {
       datum baseAddress
       {
-         value = "266400";
+         value = "266464";
          type = "String";
       }
    }
@@ -114,7 +130,31 @@
       }
       datum baseAddress
       {
-         value = "266416";
+         value = "266480";
+         type = "String";
+      }
+   }
+   element i2c_master
+   {
+      datum _sortIndex
+      {
+         value = "12";
+         type = "int";
+      }
+   }
+   element i2c_master.csr
+   {
+      datum baseAddress
+      {
+         value = "266368";
+         type = "String";
+      }
+   }
+   element i2c_master.interrupt_sender
+   {
+      datum _tags
+      {
+         value = "";
          type = "String";
       }
    }
@@ -130,7 +170,7 @@
    {
       datum baseAddress
       {
-         value = "266488";
+         value = "266552";
          type = "String";
       }
    }
@@ -142,11 +182,19 @@
          type = "int";
       }
    }
+   element key.irq
+   {
+      datum _tags
+      {
+         value = "";
+         type = "String";
+      }
+   }
    element key.s1
    {
       datum baseAddress
       {
-         value = "266432";
+         value = "266496";
          type = "String";
       }
    }
@@ -162,7 +210,7 @@
    {
       datum baseAddress
       {
-         value = "266464";
+         value = "266528";
          type = "String";
       }
    }
@@ -194,7 +242,7 @@
    {
       datum baseAddress
       {
-         value = "266448";
+         value = "266512";
          type = "String";
       }
    }
@@ -210,7 +258,7 @@
    {
       datum baseAddress
       {
-         value = "266480";
+         value = "266544";
          type = "String";
       }
    }
@@ -251,6 +299,7 @@
    internal="hex_low.external_connection"
    type="conduit"
    dir="end" />
+ <interface name="i2c" internal="i2c_master.i2c_serial" type="conduit" dir="end" />
  <interface
    name="key"
    internal="key.external_connection"
@@ -314,7 +363,7 @@
   <parameter name="dataAddrWidth" value="19" />
   <parameter name="dataMasterHighPerformanceAddrWidth" value="1" />
   <parameter name="dataMasterHighPerformanceMapParam" value="" />
-  <parameter name="dataSlaveMapParam"><![CDATA[<address-map><slave name='onchip_memory.s1' start='0x20000' end='0x40000' type='altera_avalon_onchip_memory2.s1' /><slave name='cpu.debug_mem_slave' start='0x40800' end='0x41000' type='altera_nios2_gen2.debug_mem_slave' /><slave name='data_acquisition_controller.avalon_slave' start='0x41000' end='0x41080' type='aegis_data_acquisition_controller.avalon_slave' /><slave name='control_timer.s1' start='0x41080' end='0x410A0' type='altera_avalon_timer.s1' /><slave name='hex_high.s1' start='0x410A0' end='0x410B0' type='altera_avalon_pio.s1' /><slave name='hex_low.s1' start='0x410B0' end='0x410C0' type='altera_avalon_pio.s1' /><slave name='key.s1' start='0x410C0' end='0x410D0' type='altera_avalon_pio.s1' /><slave name='switch.s1' start='0x410D0' end='0x410E0' type='altera_avalon_pio.s1' /><slave name='led.s1' start='0x410E0' end='0x410F0' type='altera_avalon_pio.s1' /><slave name='system_id.control_slave' start='0x410F0' end='0x410F8' type='altera_avalon_sysid_qsys.control_slave' /><slave name='jtag_uart.avalon_jtag_slave' start='0x410F8' end='0x41100' type='altera_avalon_jtag_uart.avalon_jtag_slave' /></address-map>]]></parameter>
+  <parameter name="dataSlaveMapParam"><![CDATA[<address-map><slave name='onchip_memory.s1' start='0x20000' end='0x40000' type='altera_avalon_onchip_memory2.s1' /><slave name='cpu.debug_mem_slave' start='0x40800' end='0x41000' type='altera_nios2_gen2.debug_mem_slave' /><slave name='data_acquisition_controller.avalon_slave' start='0x41000' end='0x41080' type='aegis_data_acquisition_controller.avalon_slave' /><slave name='i2c_master.csr' start='0x41080' end='0x410C0' type='altera_avalon_i2c.csr' /><slave name='control_timer.s1' start='0x410C0' end='0x410E0' type='altera_avalon_timer.s1' /><slave name='hex_high.s1' start='0x410E0' end='0x410F0' type='altera_avalon_pio.s1' /><slave name='hex_low.s1' start='0x410F0' end='0x41100' type='altera_avalon_pio.s1' /><slave name='key.s1' start='0x41100' end='0x41110' type='altera_avalon_pio.s1' /><slave name='switch.s1' start='0x41110' end='0x41120' type='altera_avalon_pio.s1' /><slave name='led.s1' start='0x41120' end='0x41130' type='altera_avalon_pio.s1' /><slave name='system_id.control_slave' start='0x41130' end='0x41138' type='altera_avalon_sysid_qsys.control_slave' /><slave name='jtag_uart.avalon_jtag_slave' start='0x41138' end='0x41140' type='altera_avalon_jtag_uart.avalon_jtag_slave' /></address-map>]]></parameter>
   <parameter name="data_master_high_performance_paddr_base" value="0" />
   <parameter name="data_master_high_performance_paddr_size" value="0" />
   <parameter name="data_master_paddr_base" value="0" />
@@ -360,7 +409,7 @@
   <parameter name="instruction_master_high_performance_paddr_size" value="0" />
   <parameter name="instruction_master_paddr_base" value="0" />
   <parameter name="instruction_master_paddr_size" value="0" />
-  <parameter name="internalIrqMaskSystemInfo" value="39" />
+  <parameter name="internalIrqMaskSystemInfo" value="47" />
   <parameter name="io_regionbase" value="0" />
   <parameter name="io_regionsize" value="0" />
   <parameter name="master_addr_map" value="false" />
@@ -505,6 +554,11 @@
   <parameter name="simDrivenValue" value="0" />
   <parameter name="width" value="28" />
  </module>
+ <module name="i2c_master" kind="altera_avalon_i2c" version="18.1" enabled="1">
+  <parameter name="FIFO_DEPTH" value="4" />
+  <parameter name="USE_AV_ST" value="0" />
+  <parameter name="clockRate" value="50000000" />
+ </module>
  <module
    name="jtag_uart"
    kind="altera_avalon_jtag_uart"
@@ -611,7 +665,7 @@
    start="cpu.data_master"
    end="jtag_uart.avalon_jtag_slave">
   <parameter name="arbitrationPriority" value="1" />
-  <parameter name="baseAddress" value="0x000410f8" />
+  <parameter name="baseAddress" value="0x00041138" />
   <parameter name="defaultConnection" value="false" />
  </connection>
  <connection
@@ -629,7 +683,16 @@
    start="cpu.data_master"
    end="system_id.control_slave">
   <parameter name="arbitrationPriority" value="1" />
-  <parameter name="baseAddress" value="0x000410f0" />
+  <parameter name="baseAddress" value="0x00041130" />
+  <parameter name="defaultConnection" value="false" />
+ </connection>
+ <connection
+   kind="avalon"
+   version="18.1"
+   start="cpu.data_master"
+   end="i2c_master.csr">
+  <parameter name="arbitrationPriority" value="1" />
+  <parameter name="baseAddress" value="0x00041080" />
   <parameter name="defaultConnection" value="false" />
  </connection>
  <connection
@@ -652,12 +715,12 @@
  </connection>
  <connection kind="avalon" version="18.1" start="cpu.data_master" end="led.s1">
   <parameter name="arbitrationPriority" value="1" />
-  <parameter name="baseAddress" value="0x000410e0" />
+  <parameter name="baseAddress" value="0x00041120" />
   <parameter name="defaultConnection" value="false" />
  </connection>
  <connection kind="avalon" version="18.1" start="cpu.data_master" end="switch.s1">
   <parameter name="arbitrationPriority" value="1" />
-  <parameter name="baseAddress" value="0x000410d0" />
+  <parameter name="baseAddress" value="0x00041110" />
   <parameter name="defaultConnection" value="false" />
  </connection>
  <connection
@@ -666,17 +729,17 @@
    start="cpu.data_master"
    end="control_timer.s1">
   <parameter name="arbitrationPriority" value="1" />
-  <parameter name="baseAddress" value="0x00041080" />
+  <parameter name="baseAddress" value="0x000410c0" />
   <parameter name="defaultConnection" value="false" />
  </connection>
  <connection kind="avalon" version="18.1" start="cpu.data_master" end="key.s1">
   <parameter name="arbitrationPriority" value="1" />
-  <parameter name="baseAddress" value="0x000410c0" />
+  <parameter name="baseAddress" value="0x00041100" />
   <parameter name="defaultConnection" value="false" />
  </connection>
  <connection kind="avalon" version="18.1" start="cpu.data_master" end="hex_low.s1">
   <parameter name="arbitrationPriority" value="1" />
-  <parameter name="baseAddress" value="0x000410b0" />
+  <parameter name="baseAddress" value="0x000410f0" />
   <parameter name="defaultConnection" value="false" />
  </connection>
  <connection
@@ -685,7 +748,7 @@
    start="cpu.data_master"
    end="hex_high.s1">
   <parameter name="arbitrationPriority" value="1" />
-  <parameter name="baseAddress" value="0x000410a0" />
+  <parameter name="baseAddress" value="0x000410e0" />
   <parameter name="defaultConnection" value="false" />
  </connection>
  <connection
@@ -725,12 +788,20 @@
    version="18.1"
    start="clock.clk"
    end="data_acquisition_controller.clock" />
+ <connection kind="clock" version="18.1" start="clock.clk" end="i2c_master.clock" />
  <connection
    kind="interrupt"
    version="18.1"
    start="cpu.irq"
    end="data_acquisition_controller.interrupt">
   <parameter name="irqNumber" value="0" />
+ </connection>
+ <connection
+   kind="interrupt"
+   version="18.1"
+   start="cpu.irq"
+   end="i2c_master.interrupt_sender">
+  <parameter name="irqNumber" value="3" />
  </connection>
  <connection kind="interrupt" version="18.1" start="cpu.irq" end="jtag_uart.irq">
   <parameter name="irqNumber" value="5" />
@@ -791,6 +862,11 @@
  <connection
    kind="reset"
    version="18.1"
+   start="clock.clk_reset"
+   end="i2c_master.reset_sink" />
+ <connection
+   kind="reset"
+   version="18.1"
    start="cpu.debug_reset_request"
    end="jtag_uart.reset" />
  <connection
@@ -838,6 +914,11 @@
    version="18.1"
    start="cpu.debug_reset_request"
    end="onchip_memory.reset1" />
+ <connection
+   kind="reset"
+   version="18.1"
+   start="cpu.debug_reset_request"
+   end="i2c_master.reset_sink" />
  <interconnectRequirement for="$system" name="qsys_mm.clockCrossingAdapter" value="HANDSHAKE" />
  <interconnectRequirement for="$system" name="qsys_mm.enableEccProtection" value="FALSE" />
  <interconnectRequirement for="$system" name="qsys_mm.insertDefaultSlave" value="FALSE" />
