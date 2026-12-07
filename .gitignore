@@ -42,6 +42,7 @@ RemoteSystemsTempFiles/
 obj/
 hardware/quartus/software/*_bsp/*
 !hardware/quartus/software/*_bsp/settings.bsp
+.force_relink
 
 # ===== Python =====
 __pycache__/
