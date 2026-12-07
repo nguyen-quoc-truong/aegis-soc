@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- Signal Tap configuration `aegis_signal_tap.stp`: LTC2308 pins (CONVST, SCLK, SDI, SDO) and PWM channel 0 sampled at 50 MHz, 4096 samples, trigger on the rising edge of CONVST
+
 ## [0.2.0] - 2026-12-07
 
 ### Added
