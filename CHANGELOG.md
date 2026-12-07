@@ -14,6 +14,7 @@ All notable changes to this project are documented in this file. The format foll
 - `aegis_user_interface`: key interrupt (IRQ 2) with processing in the main loop; KEY1/KEY2 change the setpoint by 100 mV (limited to 300 to 3000 mV), KEY3 clears a fault or starts and stops the control loop; HEX3 to HEX0 show the measured value or the setpoint (SW0); LEDR show run, fault and fault source
 - `aegis_fault`: fault interrupt (IRQ 0) stops the control loop immediately and measures the processor reaction time from FAULT_TIME to interrupt entry; default safety threshold 3200 mV at start-up; reaction time shown on the OLED
 - `CAPTURE` command: setpoint step captured from the IP FIFO (256 averages at 160 us, 41 ms window) and sent as a CAPTURE block; `telemetry_logger.py --mode capture` saves and analyzes the captures; sample capture session for testing without a board
+- PC monitoring application `pc_application/aegis_monitor.py` (Tkinter and Matplotlib): connection through `nios2-terminal`, real-time plot of setpoint, measured value and duty, buttons for every protocol command, CSV logging, offline replay of recorded sessions; simulated sample session and `pc_application/README.md`
 
 ### Changed
 
