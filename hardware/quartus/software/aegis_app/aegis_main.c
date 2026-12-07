@@ -4,6 +4,7 @@
 #include "aegis_control.h" //Vong dieu khien PI
 #include "aegis_protocol.h" //Giao thuc serial voi ung dung PC
 #include "aegis_oled.h" //Man hinh OLED
+#include "aegis_user_interface.h" //Nut nhan, HEX, LED
 #include "aegis_board_test.h" //Chuong trinh thu board
 
 #define BOARD_TEST_SWITCH 0x200 //SW9 bat luc khoi dong thi chay chuong trinh thu board
@@ -64,12 +65,14 @@ int main(){
 	aegis_enable(CONTROL_ENABLE_FLAGS); //Bat ADC, PWM, fail-safe
 	control_initialize(); //Dang ky ngat va chay timer 1 ms
 	protocol_initialize(); //Gui dong INFO, he thong o trang thai STOP cho lenh RUN
+	user_interface_initialize(); //Tat HEX, LED va bat ngat nut nhan
 	display_present = (oled_initialize()==0); //Khong co man hinh thi firmware van chay
 	if(display_present){
 		display_labels();
 	}
 	while(1){
 		protocol_poll(); //Nhan lenh, gui FAULT va TELEMETRY
+		user_interface_poll(); //Xu ly nut nhan, cap nhat HEX va LED
 		if(display_present && control_get_milliseconds() - last_display_time>=DISPLAY_PERIOD_MILLISECONDS){ //Den luc cap nhat man hinh
 			last_display_time = control_get_milliseconds();
 			display_update();

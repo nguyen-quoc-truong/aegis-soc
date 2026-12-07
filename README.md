@@ -34,8 +34,8 @@ Detailed register definitions are in [docs/register_map.md](docs/register_map.md
 | Signal | Board pin | Use |
 |---|---|---|
 | KEY[0] | KEY0 | System reset |
-| KEY[3:1] | KEY1 to KEY3 | User keys (interrupt on press) |
-| SW[9:0], LEDR[9:0] | SW0 to SW9, LEDR0 to LEDR9 | Switches and LEDs |
+| KEY[3:1] | KEY1 to KEY3 | KEY1 and KEY2: setpoint up and down by 100 mV; KEY3: clear fault, otherwise start or stop the control loop |
+| SW[9:0], LEDR[9:0] | SW0 to SW9, LEDR0 to LEDR9 | SW9 at reset: board test mode; SW0: HEX shows setpoint instead of measured value; LEDR0 run, LEDR1 fault, LEDR2 to LEDR4 fault source, LEDR9 setpoint shown |
 | HEX0 to HEX5 | Seven-segment displays | Measured value and status |
 | ADC_CONVST, ADC_SCLK, ADC_DIN, ADC_DOUT | On-board LTC2308 | Analog input |
 | GPIO[3:0] | GPIO header, GPIO_0 to GPIO_3 | PWM outputs (channel 0 to 3) |
