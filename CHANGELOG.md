@@ -10,6 +10,7 @@ All notable changes to this project are documented in this file. The format foll
 - Lab procedure `docs/lab_procedure.md` for the first board session: wiring, FPGA programming, firmware download, board test, Signal Tap capture, serial protocol test, result tables and troubleshooting
 - `aegis_oled` driver for the 0.96 inch SSD1306/SSD1315 OLED over the Avalon I2C master (address detection 0x3C/0x3D, 100 kHz, 5x7 font from space to Z, text and right-aligned numbers)
 - OLED status screen in the control firmware: state, setpoint, measured value, duty and fault source, refreshed every 200 ms; the firmware runs without a display if none is detected
+- `pc_application/telemetry_logger.py`: records TELEMETRY through `nios2-terminal`, runs a setpoint step scenario, saves CSV and computes rise time, overshoot, settling time and steady-state error; offline mode for saved captures; sample session for testing without a board
 
 ## [0.2.0] - 2026-12-07
 

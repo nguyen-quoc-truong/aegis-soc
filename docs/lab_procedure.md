@@ -116,7 +116,24 @@ Steady-state values at 20 telemetry lines per second (read 10 lines after settli
 | 2500 | | | |
 | 3000 | | | |
 
-## 8. Troubleshooting
+## 8. Step Response Measurement
+
+Run after Test 2, with the RC filter connected (SW9 off, firmware in STOP).
+
+1. Close `nios2-terminal` and the Eclipse console.
+2. In a command prompt:
+   ```
+   cd C:\Users\HP\Documents\SOC_Design\aegis-soc\pc_application
+   python telemetry_logger.py --output step_response.csv
+   ```
+3. The script sends `RATE,50`, `SET,500`, `RUN`, then setpoints 1500, 2500 and 1000 mV (1.5 s each) and `STOP`.
+4. It saves `step_response.csv` (open with Excel to plot measured value and setpoint against timestamp) and `step_response_raw.txt`, and prints rise time, overshoot, settling time and steady-state error for each step.
+5. If no TELEMETRY line is recorded (the terminal does not accept piped commands on this computer): run `nios2-terminal > capture.txt`, type the same commands by hand, close it, then run `python telemetry_logger.py --parse capture.txt --output step_response.csv`.
+6. Copy the printed table and the CSV file to `docs/board/`.
+
+Resolution: TELEMETRY is limited to 50 lines per second (20 ms per sample), so rise times are coarse; overshoot and steady-state error are accurate.
+
+## 9. Troubleshooting
 
 | Symptom | Likely cause | Action |
 |---|---|---|
@@ -128,7 +145,7 @@ Steady-state values at 20 telemetry lines per second (read 10 lines after settli
 | Measured value rises slowly in Test 2 | Gains too low | `GAIN,500,50` |
 | `nios2-terminal` shows nothing | Eclipse console still connected | Terminate the run in Eclipse, start `nios2-terminal` again |
 
-## 9. After the Session
+## 10. After the Session
 
 - [ ] Copy the filled tables into `docs/board_bring_up.md`
 - [ ] Add the wiring photo and Signal Tap screenshots to `docs/board/`

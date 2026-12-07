@@ -49,6 +49,7 @@ __pycache__/
 *.pyc
 venv/
 *.csv
+*_raw.txt
 
 # ===== OS / editor =====
 .vscode/
