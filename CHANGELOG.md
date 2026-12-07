@@ -21,6 +21,7 @@ All notable changes to this project are documented in this file. The format foll
 - Timing constraints `aegis_top.sdc`: 50 MHz system clock, JTAG clock and I/O exceptions
 - `i2c_master` (Avalon I2C master, IRQ 3) on GPIO[4] (SCL) and GPIO[5] (SDA) with open-drain outputs and weak pull-ups, for the OLED display
 - Board bring-up test application `aegis_board_test.c`: system ID check, PWM duty sweep with measured and expected ADC values, seven-segment display, key test for software fault and fault clear
+- Serial protocol specification `docs/serial_protocol.md` (version 1.0) between the firmware and the PC application
 
 ### Changed
 

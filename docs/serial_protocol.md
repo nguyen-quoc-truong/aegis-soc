@@ -1,0 +1,158 @@
+# AEGIS Serial Protocol
+
+Version 1.0 – 2026-12-07
+
+Text protocol between the Nios II firmware and the PC monitoring application over the JTAG UART. On the PC side the application exchanges data with the board through `nios2-terminal`.
+
+## 1. General Rules
+
+| Rule | Value |
+|---|---|
+| Physical link | JTAG UART through the USB-Blaster cable (no extra wiring) |
+| Encoding | ASCII text |
+| Message | One message per line, terminated by `\n` (the PC may also send `\r\n`) |
+| Fields | Separated by a comma, no spaces; the first field is the message type |
+| Numbers | Unsigned decimal integers; voltages in millivolts |
+| Maximum line length | 64 characters including the terminator |
+| Case | Message types and keywords in upper case |
+
+Only one program can use the JTAG UART at a time. Close the Eclipse console (or stop `nios2-terminal`) before starting the PC application.
+
+## 2. Messages from the Firmware
+
+### 2.1 INFO
+
+Sent once after reset.
+
+```
+INFO,<firmware_name>,<firmware_version>,<system_id>
+```
+
+| Field | Type | Example |
+|---|---|---|
+| firmware_name | text | `AEGIS` |
+| firmware_version | text | `0.2.0` |
+| system_id | hexadecimal text | `AE015001` |
+
+### 2.2 TELEMETRY
+
+Sent periodically (default 20 times per second, see `RATE`).
+
+```
+TELEMETRY,<timestamp>,<setpoint>,<measured>,<duty>,<state>,<fault_source>
+```
+
+| Field | Unit / values | Range |
+|---|---|---|
+| timestamp | milliseconds since reset | 0 to 4294967295 |
+| setpoint | millivolts | 300 to 3000 |
+| measured | millivolts (ADC_AVERAGE) | 0 to 4095 |
+| duty | per mille of the PWM period | 0 to 1000 |
+| state | `STOP`, `RUN` or `FAULT` | |
+| fault_source | `NONE`, `HIGH`, `LOW` or `SOFTWARE` | |
+
+### 2.3 FAULT
+
+Sent once when a fault is detected (in addition to TELEMETRY).
+
+```
+FAULT,<timestamp>,<fault_source>,<value>
+```
+
+| Field | Meaning |
+|---|---|
+| timestamp | Fault time in milliseconds since reset, converted from the FAULT_TIME register |
+| fault_source | `HIGH`, `LOW` or `SOFTWARE` |
+| value | Average value in millivolts that triggered the fault (FAULT_VALUE; 0 for a software fault) |
+
+### 2.4 OK and ERROR
+
+Every command is answered with exactly one line.
+
+```
+OK,<command>
+ERROR,<error_code>,<command>
+```
+
+| Error code | Meaning |
+|---|---|
+| `UNKNOWN_COMMAND` | First field is not a known command |
+| `BAD_ARGUMENT` | Missing, extra or non-numeric argument |
+| `OUT_OF_RANGE` | Argument outside the allowed range |
+| `LINE_TOO_LONG` | Line longer than 64 characters (command field is empty) |
+| `NOT_ALLOWED` | Command not allowed in the current state (for example `RUN` while in `FAULT`) |
+
+## 3. Commands from the PC
+
+| Command | Arguments | Range | Effect |
+|---|---|---|---|
+| `SET,<setpoint>` | millivolts | 300 to 3000 | Change the setpoint |
+| `GAIN,<proportional>,<integral>` | gains multiplied by 1000 | 0 to 100000 each | Change the PI gains |
+| `THRESHOLD,<high>,<low>` | millivolts | 0 to 4095, low < high; low = 0 disables the low threshold | Change the fault thresholds |
+| `RUN` | none | | Start the control loop (state `STOP` to `RUN`) |
+| `STOP` | none | | Stop the control loop and set the duty to 0 (state `RUN` to `STOP`) |
+| `CLEAR` | none | | Clear a fault (state `FAULT` to `STOP`) |
+| `RATE,<rate>` | messages per second | 1 to 50 | Change the TELEMETRY rate |
+| `STATUS` | none | | Send one TELEMETRY line immediately |
+
+## 4. States
+
+```
+         RUN                fault
+ STOP ─────────► RUN ─────────────────► FAULT
+  ▲  ◄─────────   │                       │
+  │     STOP      │ fault                 │
+  │               ▼                       │
+  └──────────── FAULT ◄───────────────────┘
+       CLEAR
+```
+
+- A fault can occur in any state (a software fault or a threshold crossing).
+- In `FAULT` the hardware fail-safe keeps all PWM outputs low; only `CLEAR` (or KEY3 on the board) leaves this state.
+- After `CLEAR` the system is in `STOP`; the user starts it again with `RUN`, so the output never restarts on its own.
+
+## 5. Example Session
+
+`>` lines are sent by the PC, `<` lines by the firmware.
+
+```
+< INFO,AEGIS,0.2.0,AE015001
+< TELEMETRY,1000,1500,0,0,STOP,NONE
+> SET,1650
+< OK,SET
+> RUN
+< OK,RUN
+< TELEMETRY,1050,1650,412,250,RUN,NONE
+< TELEMETRY,1100,1650,1580,520,RUN,NONE
+< TELEMETRY,1150,1650,1648,500,RUN,NONE
+> GAIN,800,50
+< OK,GAIN
+> SET,5000
+< ERROR,OUT_OF_RANGE,SET
+> JUMP
+< ERROR,UNKNOWN_COMMAND,JUMP
+> THRESHOLD,2000,0
+< OK,THRESHOLD
+> SET,2500
+< OK,SET
+< TELEMETRY,1400,2500,1990,780,RUN,NONE
+< FAULT,1412,HIGH,2013
+< TELEMETRY,1450,2500,35,0,FAULT,HIGH
+> RUN
+< ERROR,NOT_ALLOWED,RUN
+> CLEAR
+< OK,CLEAR
+< TELEMETRY,1500,2500,12,0,STOP,NONE
+```
+
+## 6. Implementation Notes
+
+- Firmware: commands are read without blocking; one line is buffered until `\n`; TELEMETRY is sent from the main loop, never from an interrupt service routine.
+- PC application: lines that do not start with a known message type (for example text printed by `nios2-terminal` itself) are ignored.
+- Bandwidth: one TELEMETRY line is about 40 characters; 20 lines per second need about 800 bytes per second, well below the JTAG UART capacity.
+
+## 7. Revision History
+
+| Version | Date | Change |
+|---|---|---|
+| 1.0 | 2026-12-07 | First version |
