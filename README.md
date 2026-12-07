@@ -93,13 +93,15 @@ vsim -do run_<module>.do
 
 ## 7. Team
 
-| Number | Name | Student ID | Role | Responsibility |
+| Number | Name | Student ID | Phase 2: IP design | Phases 3 to 7 |
 |---|---|---|---|---|
-| 1 | Nguyễn Hoàng Tùng | 19200559 | Data path | `averager`, `synchronous_fifo` |
-| 2 | Lê Văn Tiềm | 20200359 | System integration | Base system extension, IP packaging, firmware drivers, lab preparation |
-| 3 | Phạm Hoàng Gia Bảo | 21200270 | IP top-level | `aegis_data_acquisition_controller` top-level, Avalon interface, top-level testbench |
-| 4 | Nguyễn Quốc Trường | 22200172 | ADC interface | `ltc2308_spi_controller`, LTC2308 behavioral model, repository maintainer |
-| 5 | Giang Trọng Nhân | 22200112 | Output and protection | `pwm_generator`, `fault_controller` |
+| 1 | Nguyễn Hoàng Tùng | 19200559 | `averager`, `synchronous_fifo` | PC monitoring application (#30), serial protocol review (#23) |
+| 2 | Lê Văn Tiềm | 20200359 | Base system extension, IP packaging, firmware drivers, lab preparation | OLED driver and status screen (#28), board bring-up (#31), slides and demo video (#34) |
+| 3 | Phạm Hoàng Gia Bảo | 21200270 | `aegis_data_acquisition_controller` top-level, Avalon interface, top-level testbench | Key, seven-segment and LED interface (#27), project report (#33), slides and demo video (#34) |
+| 4 | Nguyễn Quốc Trường | 22200172 | `ltc2308_spi_controller`, LTC2308 behavioral model | Repository maintainer; system integration and I2C master (#10, #21), board test application (#22), serial protocol (#23), driver (#24), PI control loop (#25), telemetry and commands (#29), board bring-up (#31) |
+| 5 | Giang Trọng Nhân | 22200112 | `pwm_generator`, `fault_controller` | Fault interrupt and fail-safe recovery (#26), closed-loop measurements (#32), project report (#33) |
+
+Issue numbers refer to the GitHub issues of this repository, where the current status of each task is tracked.
 
 Roles cover Phase 2 (IP design). Assignments for later phases will be updated in this table.
 
