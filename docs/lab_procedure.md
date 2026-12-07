@@ -132,6 +132,13 @@ Run after Test 2, with the RC filter connected (SW9 off, firmware in STOP).
 6. Copy the printed table and the CSV file to `docs/board/`.
 
 Resolution: TELEMETRY is limited to 50 lines per second (20 ms per sample), so rise times are coarse; overshoot and steady-state error are accurate.
+High-resolution capture (IP FIFO, 160 us per sample, 41 ms window), run after the TELEMETRY measurement:
+
+```
+python telemetry_logger.py --mode capture --output step_capture.csv
+```
+
+Use it for rise time and overshoot; use the TELEMETRY measurement for the steady-state error.
 
 ## 9. Troubleshooting
 

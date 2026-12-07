@@ -1,6 +1,6 @@
 # AEGIS Serial Protocol
 
-Version 1.1 – 2026-12-07
+Version 1.2 – 2026-12-07
 
 Text protocol between the Nios II firmware and the PC monitoring application over the JTAG UART. On the PC side the application exchanges data with the board through `nios2-terminal`.
 
@@ -82,6 +82,27 @@ ERROR,<error_code>,<command>
 | `LINE_TOO_LONG` | Line longer than 64 characters (command field is empty) |
 | `NOT_ALLOWED` | Command not allowed in the current state (for example `RUN` while in `FAULT`) |
 
+### 2.5 CAPTURE
+
+Reply to the `CAPTURE` command: the first 256 averages after a setpoint step, read from the IP FIFO.
+
+```
+CAPTURE,<timestamp>,<from>,<to>,<sample_period>,<count>
+SAMPLE,<index>,<value>
+...
+CAPTURE_END
+```
+
+| Field | Meaning |
+|---|---|
+| timestamp | Time of the step in milliseconds since reset |
+| from, to | Setpoint before and after the step, millivolts |
+| sample_period | Time between two samples in nanoseconds (160000 with the default configuration) |
+| count | Number of SAMPLE lines (256 unless the timeout of 200 ms expired) |
+| index, value | Sample number from 0 and average value in millivolts |
+
+The control loop keeps running during the capture; TELEMETRY pauses until `CAPTURE_END`.
+
 ## 3. Commands from the PC
 
 | Command | Arguments | Range | Effect |
@@ -94,6 +115,7 @@ ERROR,<error_code>,<command>
 | `CLEAR` | none | | Clear a fault (state `FAULT` to `STOP`) |
 | `RATE,<rate>` | messages per second | 1 to 50 | Change the TELEMETRY rate |
 | `STATUS` | none | | Send one TELEMETRY line immediately |
+| `CAPTURE,<setpoint>` | millivolts | 300 to 3000; only in RUN | Apply a setpoint step and reply with a CAPTURE block |
 Default thresholds after reset: high 3200 mV, low disabled. The `THRESHOLD` command overrides them.
 
 ## 4. States
@@ -158,3 +180,4 @@ Default thresholds after reset: high 3200 mV, low disabled. The `THRESHOLD` comm
 |---|---|---|
 | 1.0 | 2026-12-07 | First version |
 | 1.1 | 2026-12-07 | Default thresholds documented (high 3200 mV, low disabled) |
+| 1.2 | 2026-12-07 | CAPTURE command for high-resolution step capture from the IP FIFO |

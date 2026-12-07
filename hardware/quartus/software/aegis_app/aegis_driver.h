@@ -9,6 +9,8 @@
 #define AEGIS_DEFAULT_AVERAGE_EXPONENT 4 //Trung binh 16 mau
 #define AEGIS_DEFAULT_PWM_PERIOD 1000 //1000 chu ky clock = 50 kHz
 #define AEGIS_CLOCK_CYCLES_PER_MILLISECOND 50000 //Clock 50 MHz, dung de doi FAULT_TIME ra ms
+#define AEGIS_NANOSECONDS_PER_CYCLE 20 //Clock 50 MHz
+#define AEGIS_FIFO_DEPTH 256 //So phan tu cua FIFO trong IP
 #define AEGIS_FAULT_SOURCE_MASK (AEGIS_STATUS_FAULT_HIGH|AEGIS_STATUS_FAULT_LOW|AEGIS_STATUS_FAULT_SOFTWARE) //3 bit nguon loi trong STATUS
 
 typedef struct{ //Thong tin loi dau tien do IP chot lai
