@@ -8,6 +8,8 @@ All notable changes to this project are documented in this file. The format foll
 
 - Signal Tap configuration `aegis_signal_tap.stp`: LTC2308 pins (CONVST, SCLK, SDI, SDO) and PWM channel 0 sampled at 50 MHz, 4096 samples, trigger on the rising edge of CONVST
 - Lab procedure `docs/lab_procedure.md` for the first board session: wiring, FPGA programming, firmware download, board test, Signal Tap capture, serial protocol test, result tables and troubleshooting
+- `aegis_oled` driver for the 0.96 inch SSD1306/SSD1315 OLED over the Avalon I2C master (address detection 0x3C/0x3D, 100 kHz, 5x7 font from space to Z, text and right-aligned numbers)
+- OLED status screen in the control firmware: state, setpoint, measured value, duty and fault source, refreshed every 200 ms; the firmware runs without a display if none is detected
 
 ## [0.2.0] - 2026-12-07
 
