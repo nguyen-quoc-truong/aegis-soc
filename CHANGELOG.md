@@ -23,6 +23,7 @@ All notable changes to this project are documented in this file. The format foll
 - Board bring-up test application `aegis_board_test.c`: system ID check, PWM duty sweep with measured and expected ADC values, seven-segment display, key test for software fault and fault clear
 - Serial protocol specification `docs/serial_protocol.md` (version 1.0) between the firmware and the PC application
 - `aegis_driver` C driver for the data acquisition controller: initialization, enable control with read-modify-write, ADC and PWM configuration, thresholds, average and raw sample, FIFO, fault log, software fault and fault clear, interrupt control
+- `aegis_protocol`: firmware side of the serial protocol version 1.0 (INFO, TELEMETRY at a configurable rate, FAULT, OK and ERROR replies; SET, GAIN, THRESHOLD, RUN, STOP, CLEAR, RATE and STATUS commands) with non-blocking JTAG UART reception
 
 ### Changed
 
@@ -38,6 +39,7 @@ All notable changes to this project are documented in this file. The format foll
 - README: board connection table, updated progress, IP search path note, Avalon I2C master in scope, direct memory access controller removed from scope, `pc_app/` renamed to `pc_application/`
 - `aegis_board_test.c` uses `aegis_driver` instead of direct register access
 - `aegis_board_test.c`: `main` renamed to `board_test_run`, called from `aegis_main.c` when SW9 is on
+- The control firmware starts in the STOP state and waits for the RUN command; the temporary status printout is replaced by TELEMETRY
 
 ### Fixed
 

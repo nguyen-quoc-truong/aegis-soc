@@ -1,0 +1,284 @@
+#include <string.h> //strcmp
+#include "system.h" //JTAG_UART_BASE, SYSTEM_ID_BASE
+#include "io.h" //IORD
+#include "sys/alt_stdio.h" //alt_putstr, alt_putchar
+#include "altera_avalon_jtag_uart_regs.h" //Macro thanh ghi JTAG UART
+#include "aegis_driver.h" //Driver IP AEGIS
+#include "aegis_control.h" //Vong dieu khien PI
+#include "aegis_board_test.h" //print_decimal
+#include "aegis_protocol.h" //Khai bao cua module nay
+
+#define PROTOCOL_FIELD_COUNT 4 //Ten lenh va toi da 3 tham so
+#define PROTOCOL_NUMBER_DIGITS 7 //So chu so toi da cua 1 tham so
+
+static char line[PROTOCOL_LINE_LENGTH]; //Bo dem dong dang nhan
+static int line_length = 0; //So ky tu da nhan trong dong
+static int line_too_long = 0; //1 khi dong vuot qua bo dem, bo qua den het dong
+static unsigned int telemetry_rate = PROTOCOL_DEFAULT_RATE; //So dong TELEMETRY moi giay
+static unsigned int last_telemetry_time = 0; //Thoi diem gui TELEMETRY gan nhat, ms
+static int fault_reported = 0; //1 khi da gui dong FAULT cho loi hien tai
+
+static void print_hexadecimal(unsigned int value){ //In 8 chu so hex viet hoa, alt_printf chi in chu thuong
+	int shift; //Vi tri 4 bit dang in
+	for(shift = 28; shift>=0; shift = shift - 4){
+		alt_putchar("0123456789ABCDEF"[(value>>shift)&0xF]); //Lay 4 bit, doi sang ky tu hex
+	}
+}
+
+static const char *fault_source_name(unsigned int source){ //Doi bit nguon loi thanh chu theo giao thuc
+	if(source&AEGIS_STATUS_FAULT_HIGH){
+		return "HIGH";
+	}
+	if(source&AEGIS_STATUS_FAULT_LOW){
+		return "LOW";
+	}
+	if(source&AEGIS_STATUS_FAULT_SOFTWARE){
+		return "SOFTWARE";
+	}
+	return "NONE";
+}
+
+static const char *state_name(void){ //Trang thai he thong theo giao thuc
+	if(aegis_is_fault()){
+		return "FAULT";
+	}
+	if(control_is_running()){
+		return "RUN";
+	}
+	return "STOP";
+}
+
+static void send_ok(const char *command){ //Gui OK,<lenh>
+	alt_putstr("OK,");
+	alt_putstr(command);
+	alt_putchar('\n');
+}
+
+static void send_error(const char *code,const char *command){ //Gui ERROR,<ma loi>,<lenh>
+	alt_putstr("ERROR,");
+	alt_putstr(code);
+	alt_putchar(',');
+	alt_putstr(command);
+	alt_putchar('\n');
+}
+
+static void send_telemetry(void){ //Gui TELEMETRY,<time>,<setpoint>,<measured>,<duty>,<state>,<fault_source>
+	alt_putstr("TELEMETRY,");
+	print_decimal(control_get_milliseconds()); //Thoi gian, ms
+	alt_putchar(',');
+	print_decimal(control_get_setpoint()); //Diem dat, mV
+	alt_putchar(',');
+	print_decimal(control_get_measured()); //Gia tri do, mV
+	alt_putchar(',');
+	print_decimal(control_get_duty()); //Duty, phan nghin
+	alt_putchar(',');
+	alt_putstr(state_name()); //STOP, RUN hoac FAULT
+	alt_putchar(',');
+	alt_putstr(fault_source_name(aegis_read_status()&AEGIS_FAULT_SOURCE_MASK)); //Nguon loi
+	alt_putchar('\n');
+}
+
+static void send_fault(void){ //Gui FAULT,<time>,<source>,<value>
+	aegis_fault_log log; //Thong tin loi do IP chot lai
+	unsigned int elapsed_cycles; //So chu ky clock tu luc loi den bay gio
+	aegis_read_fault_log(&log);
+	elapsed_cycles = aegis_read_timestamp() - log.time; //Phep tru khong dau van dung khi bo dem tran
+	alt_putstr("FAULT,");
+	print_decimal(control_get_milliseconds() - elapsed_cycles/AEGIS_CLOCK_CYCLES_PER_MILLISECOND); //Doi ve cung moc thoi gian voi TELEMETRY
+	alt_putchar(',');
+	alt_putstr(fault_source_name(log.source)); //Nguon loi
+	alt_putchar(',');
+	print_decimal(log.value); //Gia tri luc loi, mV
+	alt_putchar('\n');
+}
+
+static int parse_number(const char *text,unsigned int *value){ //Doi chuoi so thap phan thanh so, tra ve -1 neu sai
+	unsigned int result = 0; //Gia tri dang tinh
+	int count = 0; //So chu so da doc
+	while(text[count]!='\0'){
+		if(text[count]<'0' || text[count]>'9'){ //Khong phai chu so
+			return -1;
+		}
+		if(count>=PROTOCOL_NUMBER_DIGITS){ //Qua nhieu chu so
+			return -1;
+		}
+		result = result*10 + (text[count] - '0'); //Them 1 chu so vao ben phai
+		count = count + 1;
+	}
+	if(count==0){ //Truong rong
+		return -1;
+	}
+	*value = result;
+	return 0;
+}
+
+static void execute_line(void){ //Tach cac truong trong bo dem line va thuc hien lenh
+	char *fields[PROTOCOL_FIELD_COUNT]; //Con tro toi dau moi truong
+	unsigned int numbers[PROTOCOL_FIELD_COUNT]; //Gia tri so cua cac tham so, numbers[1] la tham so dau tien
+	int field_count = 1; //So truong, truong 0 la ten lenh
+	int index; //Bien chay
+	fields[0] = line;
+	for(index = 0; line[index]!='\0'; index++){ //Thay dau phay bang ky tu ket thuc chuoi
+		if(line[index]==','){
+			if(field_count==PROTOCOL_FIELD_COUNT){ //Qua nhieu tham so
+				line[index] = '\0';
+				send_error("BAD_ARGUMENT",fields[0]);
+				return;
+			}
+			line[index] = '\0';
+			fields[field_count] = &line[index + 1]; //Truong moi bat dau sau dau phay
+			field_count = field_count + 1;
+		}
+	}
+	for(index = 1; index<field_count; index++){ //Doi cac tham so sang so
+		if(parse_number(fields[index],&numbers[index])!=0){
+			send_error("BAD_ARGUMENT",fields[0]);
+			return;
+		}
+	}
+	if(strcmp(fields[0],"SET")==0){ //SET,<setpoint>
+		if(field_count!=2){
+			send_error("BAD_ARGUMENT",fields[0]);
+		}
+		else if(control_set_setpoint(numbers[1])!=0){
+			send_error("OUT_OF_RANGE",fields[0]);
+		}
+		else{
+			send_ok(fields[0]);
+		}
+	}
+	else if(strcmp(fields[0],"GAIN")==0){ //GAIN,<proportional>,<integral>
+		if(field_count!=3){
+			send_error("BAD_ARGUMENT",fields[0]);
+		}
+		else if(control_set_gains(numbers[1],numbers[2])!=0){
+			send_error("OUT_OF_RANGE",fields[0]);
+		}
+		else{
+			send_ok(fields[0]);
+		}
+	}
+	else if(strcmp(fields[0],"THRESHOLD")==0){ //THRESHOLD,<high>,<low>
+		if(field_count!=3){
+			send_error("BAD_ARGUMENT",fields[0]);
+		}
+		else if(numbers[1]>AEGIS_ADC_MAXIMUM || (numbers[2]!=0 && numbers[2]>=numbers[1])){ //High toi da 4095, low phai nho hon high
+			send_error("OUT_OF_RANGE",fields[0]);
+		}
+		else{
+			aegis_set_thresholds(numbers[1],numbers[2]);
+			send_ok(fields[0]);
+		}
+	}
+	else if(strcmp(fields[0],"RUN")==0){ //RUN
+		if(field_count!=1){
+			send_error("BAD_ARGUMENT",fields[0]);
+		}
+		else if(control_start()!=0){ //Dang loi thi khong cho chay
+			send_error("NOT_ALLOWED",fields[0]);
+		}
+		else{
+			send_ok(fields[0]);
+		}
+	}
+	else if(strcmp(fields[0],"STOP")==0){ //STOP
+		if(field_count!=1){
+			send_error("BAD_ARGUMENT",fields[0]);
+		}
+		else{
+			control_stop();
+			send_ok(fields[0]);
+		}
+	}
+	else if(strcmp(fields[0],"CLEAR")==0){ //CLEAR: xoa loi, ve trang thai STOP
+		if(field_count!=1){
+			send_error("BAD_ARGUMENT",fields[0]);
+		}
+		else{
+			control_stop(); //Sau khi xoa loi khong tu chay lai
+			aegis_clear_fault();
+			send_ok(fields[0]);
+		}
+	}
+	else if(strcmp(fields[0],"RATE")==0){ //RATE,<rate>
+		if(field_count!=2){
+			send_error("BAD_ARGUMENT",fields[0]);
+		}
+		else if(numbers[1]<PROTOCOL_RATE_MINIMUM || numbers[1]>PROTOCOL_RATE_MAXIMUM){
+			send_error("OUT_OF_RANGE",fields[0]);
+		}
+		else{
+			telemetry_rate = numbers[1];
+			send_ok(fields[0]);
+		}
+	}
+	else if(strcmp(fields[0],"STATUS")==0){ //STATUS: tra loi bang 1 dong TELEMETRY
+		if(field_count!=1){
+			send_error("BAD_ARGUMENT",fields[0]);
+		}
+		else{
+			send_telemetry();
+		}
+	}
+	else{ //Lenh khong co trong giao thuc
+		send_error("UNKNOWN_COMMAND",fields[0]);
+	}
+}
+
+static void receive_character(char character){ //Gom ky tu thanh dong, du dong thi thuc hien
+	if(character=='\r'){ //Bo qua ky tu ve dau dong cua Windows
+		return;
+	}
+	if(character=='\n'){ //Het dong
+		if(line_too_long){
+			send_error("LINE_TOO_LONG","");
+		}
+		else if(line_length>0){ //Bo qua dong rong
+			line[line_length] = '\0'; //Ket thuc chuoi
+			execute_line();
+		}
+		line_length = 0; //Chuan bi dong moi
+		line_too_long = 0;
+		return;
+	}
+	if(line_length<PROTOCOL_LINE_LENGTH - 1){ //Con cho trong bo dem, chua 1 o cho ky tu ket thuc
+		line[line_length] = character;
+		line_length = line_length + 1;
+	}
+	else{
+		line_too_long = 1; //Bo qua phan con lai cua dong
+	}
+}
+
+void protocol_initialize(void){
+	alt_putstr("INFO,");
+	alt_putstr(PROTOCOL_FIRMWARE_NAME);
+	alt_putchar(',');
+	alt_putstr(PROTOCOL_FIRMWARE_VERSION);
+	alt_putchar(',');
+	print_hexadecimal(IORD(SYSTEM_ID_BASE,0)); //ID phan cung, vi du AE015001
+	alt_putchar('\n');
+	last_telemetry_time = control_get_milliseconds(); //Bat dau dem chu ky TELEMETRY
+}
+
+void protocol_poll(void){
+	unsigned int data = IORD_ALTERA_AVALON_JTAG_UART_DATA(JTAG_UART_BASE); //Doc thanh ghi DATA, lay ra 1 ky tu neu co
+	unsigned int now; //Thoi gian hien tai, ms
+	if(data&ALTERA_AVALON_JTAG_UART_DATA_RVALID_MSK){ //Bit RVALID bang 1: co ky tu hop le
+		receive_character(data&ALTERA_AVALON_JTAG_UART_DATA_DATA_MSK); //8 bit thap la ky tu
+	}
+	if(aegis_is_fault()){ //Dang loi
+		if(fault_reported==0){ //Loi moi, chua bao
+			send_fault();
+			fault_reported = 1;
+		}
+	}
+	else{
+		fault_reported = 0; //Loi da duoc xoa (lenh CLEAR hoac KEY3), san sang bao loi tiep theo
+	}
+	now = control_get_milliseconds();
+	if(now - last_telemetry_time>=1000/telemetry_rate){ //Den luc gui TELEMETRY
+		last_telemetry_time = now;
+		send_telemetry();
+	}
+}
