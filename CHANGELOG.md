@@ -6,7 +6,7 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Added
 
-- Register map specification version 1.0 for `aegis_data_acquisition_controller`
+- Register map specification version 2.0 for `aegis_data_acquisition_controller`
 - C register header `aegis_data_acquisition_controller_registers.h`
 - Team roles and responsibilities in README
 - Naming rule (full words, no abbreviations) in CONTRIBUTING
@@ -23,6 +23,8 @@ All notable changes to this project are documented in this file. The format foll
 - Board bring-up test application `aegis_board_test.c`: system ID check, PWM duty sweep with measured and expected ADC values, seven-segment display, key test for software fault and fault clear
 - Serial protocol specification `docs/serial_protocol.md` (version 1.0) between the firmware and the PC application
 - `aegis_driver` C driver for the data acquisition controller: initialization, enable control with read-modify-write, ADC and PWM configuration, thresholds, average and raw sample, FIFO, fault log, software fault and fault clear, interrupt control
+- PI control loop `aegis_control` on the 1 ms `control_timer` interrupt: integer arithmetic with gains scaled by 1000 (default proportional 300, integral 30), output limited to the PWM period, anti-windup, stop on fault
+- `aegis_main.c`: start-up mode selection (SW9 on at reset runs the board test), control firmware with periodic status output
 - `aegis_protocol`: firmware side of the serial protocol version 1.0 (INFO, TELEMETRY at a configurable rate, FAULT, OK and ERROR replies; SET, GAIN, THRESHOLD, RUN, STOP, CLEAR, RATE and STATUS commands) with non-blocking JTAG UART reception
 
 ### Changed
@@ -40,12 +42,13 @@ All notable changes to this project are documented in this file. The format foll
 - `aegis_board_test.c` uses `aegis_driver` instead of direct register access
 - `aegis_board_test.c`: `main` renamed to `board_test_run`, called from `aegis_main.c` when SW9 is on
 - The control firmware starts in the STOP state and waits for the RUN command; the temporary status printout is replaced by TELEMETRY
+- README team table extended with the assignments for phases 3 to 7
 
 ### Fixed
 
 - `synchronous_fifo`: default `ADDRESS_WIDTH` changed from 9 to 8 to match `DEPTH` = 256; testbench now uses the default parameters
 
-## [0.1.0] - 2026-11-11
+## [0.2.0] - 2026-12-07
 
 ### Added
 
@@ -53,8 +56,6 @@ All notable changes to this project are documented in this file. The format foll
 - Platform Designer system `aegis_system`: Nios II/e processor, 128 KB on-chip memory, JTAG UART, 10-bit LED and switch parallel input/output
 - Nios II base test application (LED chaser)
 - Repository standards: README, contributing guidelines, changelog, pull request and issue templates
-- PI control loop `aegis_control` on the 1 ms `control_timer` interrupt: integer arithmetic with gains scaled by 1000 (default proportional 300, integral 30), output limited to the PWM period, anti-windup, stop on fault
-- `aegis_main.c`: start-up mode selection (SW9 on at reset runs the board test), control firmware with periodic status output
 
 ### Fixed
 
