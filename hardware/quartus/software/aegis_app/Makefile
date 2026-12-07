@@ -142,7 +142,7 @@ ACDS_VERSION := 18.1
 ELF := aegis_app.elf
 
 # Paths to C, C++, and assembly source files.
-C_SRCS := hello_world_small.c
+C_SRCS := aegis_board_test.c
 CXX_SRCS :=
 ASM_SRCS :=
 
@@ -180,7 +180,7 @@ SYS_LIB :=
 BSP_ROOT_DIR := ../aegis_app_bsp/
 
 # List of application specific include directories, library directories and library names
-APP_INCLUDE_DIRS :=
+APP_INCLUDE_DIRS := ../../../ip/aegis_data_acquisition_controller/software
 APP_LIBRARY_DIRS :=
 APP_LIBRARY_NAMES :=
 

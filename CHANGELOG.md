@@ -20,6 +20,7 @@ All notable changes to this project are documented in this file. The format foll
 - System integration: data acquisition controller (IRQ 0), `control_timer` 1 ms interval timer (IRQ 1), `key` PIO with falling-edge capture (IRQ 2), `hex_low` and `hex_high` PIOs for six seven-segment displays, `system_id`
 - Timing constraints `aegis_top.sdc`: 50 MHz system clock, JTAG clock and I/O exceptions
 - `i2c_master` (Avalon I2C master, IRQ 3) on GPIO[4] (SCL) and GPIO[5] (SDA) with open-drain outputs and weak pull-ups, for the OLED display
+- Board bring-up test application `aegis_board_test.c`: system ID check, PWM duty sweep with measured and expected ADC values, seven-segment display, key test for software fault and fault clear
 
 ### Changed
 
