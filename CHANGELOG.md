@@ -19,6 +19,7 @@ All notable changes to this project are documented in this file. The format foll
 - Platform Designer component for `aegis_data_acquisition_controller` and project IP search path
 - System integration: data acquisition controller (IRQ 0), `control_timer` 1 ms interval timer (IRQ 1), `key` PIO with falling-edge capture (IRQ 2), `hex_low` and `hex_high` PIOs for six seven-segment displays, `system_id`
 - Timing constraints `aegis_top.sdc`: 50 MHz system clock, JTAG clock and I/O exceptions
+- `i2c_master` (Avalon I2C master, IRQ 3) on GPIO[4] (SCL) and GPIO[5] (SDA) with open-drain outputs and weak pull-ups, for the OLED display
 
 ### Changed
 
@@ -31,6 +32,7 @@ All notable changes to this project are documented in this file. The format foll
 - `aegis_top` exposes HEX0 to HEX5, the LTC2308 ADC pins and GPIO[3:0] for the four PWM outputs
 - Move the JTAG UART interrupt to IRQ 5 so the data acquisition controller has the highest priority
 - Regenerate the board support package for the new system
+- README: board connection table, updated progress, IP search path note, Avalon I2C master in scope, direct memory access controller removed from scope, `pc_app/` renamed to `pc_application/`
 
 ### Fixed
 

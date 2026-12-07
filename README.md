@@ -21,7 +21,7 @@ The project builds a small SoC on the DE10-Standard board that measures an analo
 | Course requirement | Approach in this project |
 |---|---|
 | Hardware design (custom IP) | `aegis_data_acquisition_controller`: Avalon Memory-Mapped IP with an SPI controller for the on-board LTC2308 ADC, averager, FIFO, PWM generator, threshold comparator with fail-safe, fault logger |
-| System integration (existing IP) | Nios II processor, on-chip memory, JTAG UART, interval timer, parallel input/output, direct memory access controller, I2C master |
+| System integration (existing IP) | Nios II processor, on-chip memory, JTAG UART, interval timer, parallel input/output, system ID, Avalon I2C master |
 | Firmware | Drivers for the custom IP, proportional-integral control loop, interrupt handling, OLED display over I2C |
 | Application | On-board display (OLED, seven-segment displays, LEDs) and a Python desktop application for monitoring and setpoint control |
 
@@ -29,16 +29,32 @@ The project builds a small SoC on the DE10-Standard board that measures an analo
 
 Detailed register definitions are in [docs/register_map.md](docs/register_map.md).
 
+### Board Connections
+
+| Signal | Board pin | Use |
+|---|---|---|
+| KEY[0] | KEY0 | System reset |
+| KEY[3:1] | KEY1 to KEY3 | User keys (interrupt on press) |
+| SW[9:0], LEDR[9:0] | SW0 to SW9, LEDR0 to LEDR9 | Switches and LEDs |
+| HEX0 to HEX5 | Seven-segment displays | Measured value and status |
+| ADC_CONVST, ADC_SCLK, ADC_DIN, ADC_DOUT | On-board LTC2308 | Analog input |
+| GPIO[3:0] | GPIO header, GPIO_0 to GPIO_3 | PWM outputs (channel 0 to 3) |
+| GPIO[4] | GPIO header, GPIO_4 | I2C SCL (open-drain, weak pull-up) |
+| GPIO[5] | GPIO header, GPIO_5 | I2C SDA (open-drain, weak pull-up) |
+
+The loopback uses an RC low-pass filter (10 kOhm, 1 uF) from GPIO_0 to ADC input 0.
+
 ## 4. Progress
 
 | Phase | Content | Status |
 |---|---|---|
-| 1 | Project setup, base Nios II system (LEDs, switches, JTAG UART) | Done (version 0.1.0), board test pending |
-| 2 | Custom IP register-transfer level design and ModelSim simulation | In progress |
-| 3 | IP packaging and integration in Platform Designer, Signal Tap tests | Not started |
-| 4 | Firmware: drivers, control loop, interrupts, fail-safe, OLED | Not started |
-| 5 | Desktop application, hardware versus software fault response measurement | Not started |
-| 6 | Report and demonstration | Not started |
+| 1 | Project setup, base Nios II system | Done (version 0.1.0) |
+| 2 | Custom IP register-transfer level design and ModelSim simulation (123 checks) | Done |
+| 3 | IP packaging, Platform Designer integration, I2C master, timing constraints | Done, board test pending |
+| 4 | Firmware: drivers, control loop, interrupts, fail-safe, OLED | In progress |
+| 5 | Board validation and closed-loop measurements | Not started |
+| 6 | Desktop application | Not started |
+| 7 | Report and demonstration | Not started |
 
 ## 5. Repository Structure
 
@@ -50,14 +66,14 @@ Detailed register definitions are in [docs/register_map.md](docs/register_map.md
 | `hardware/ip/aegis_data_acquisition_controller/software/` | C register header for the IP |
 | `hardware/quartus/` | Quartus project, Platform Designer system, top-level |
 | `hardware/quartus/software/` | Nios II application and board support package (Eclipse workspace) |
-| `pc_app/` | Python desktop application |
+| `pc_application/` | Python desktop application |
 
 ## 6. How to Build
 
 ### Hardware
 
 1. Open `hardware/quartus/aegis_top.qpf` in Quartus.
-2. Open `aegis_system.qsys` in Platform Designer and click **Generate HDL**.
+2. Open `aegis_system.qsys` in Platform Designer and click **Generate HDL**. If **AEGIS Data Acquisition Controller** is missing from the IP Catalog, add `hardware/ip/aegis_data_acquisition_controller` under **Tools > Options > IP Search Paths**.
 3. Run **Processing > Start Compilation**.
 4. Program `output_files/aegis_top.sof` with the Programmer.
 
