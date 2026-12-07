@@ -22,6 +22,7 @@ All notable changes to this project are documented in this file. The format foll
 - `i2c_master` (Avalon I2C master, IRQ 3) on GPIO[4] (SCL) and GPIO[5] (SDA) with open-drain outputs and weak pull-ups, for the OLED display
 - Board bring-up test application `aegis_board_test.c`: system ID check, PWM duty sweep with measured and expected ADC values, seven-segment display, key test for software fault and fault clear
 - Serial protocol specification `docs/serial_protocol.md` (version 1.0) between the firmware and the PC application
+- `aegis_driver` C driver for the data acquisition controller: initialization, enable control with read-modify-write, ADC and PWM configuration, thresholds, average and raw sample, FIFO, fault log, software fault and fault clear, interrupt control
 
 ### Changed
 
@@ -35,6 +36,7 @@ All notable changes to this project are documented in this file. The format foll
 - Move the JTAG UART interrupt to IRQ 5 so the data acquisition controller has the highest priority
 - Regenerate the board support package for the new system
 - README: board connection table, updated progress, IP search path note, Avalon I2C master in scope, direct memory access controller removed from scope, `pc_app/` renamed to `pc_application/`
+- `aegis_board_test.c` uses `aegis_driver` instead of direct register access
 
 ### Fixed
 

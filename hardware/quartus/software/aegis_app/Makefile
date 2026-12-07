@@ -142,7 +142,8 @@ ACDS_VERSION := 18.1
 ELF := aegis_app.elf
 
 # Paths to C, C++, and assembly source files.
-C_SRCS := aegis_board_test.c
+C_SRCS += aegis_board_test.c
+C_SRCS += aegis_driver.c
 CXX_SRCS :=
 ASM_SRCS :=
 
