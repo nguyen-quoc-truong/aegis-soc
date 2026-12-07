@@ -64,9 +64,9 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Fixed
 
-- `synchronous_fifo`: default `ADDRESS_WIDTH` changed from 9 to 8 to match `DEPTH` = 256; testbench now uses the default parameters
+- Firmware no longer stops responding to keys and display updates when no terminal reads the JTAG UART (TELEMETRY skipped, FAULT delayed until the write buffer has space)
 
-## [0.1.0] - 2026-11-11
+## [0.2.0] - 2026-12-07
 
 ### Added
 
