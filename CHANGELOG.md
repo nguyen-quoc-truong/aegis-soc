@@ -13,6 +13,7 @@ All notable changes to this project are documented in this file. The format foll
 - `pc_application/telemetry_logger.py`: records TELEMETRY through `nios2-terminal`, runs a setpoint step scenario, saves CSV and computes rise time, overshoot, settling time and steady-state error; offline mode for saved captures; sample session for testing without a board
 - `aegis_user_interface`: key interrupt (IRQ 2) with processing in the main loop; KEY1/KEY2 change the setpoint by 100 mV (limited to 300 to 3000 mV), KEY3 clears a fault or starts and stops the control loop; HEX3 to HEX0 show the measured value or the setpoint (SW0); LEDR show run, fault and fault source
 - `aegis_fault`: fault interrupt (IRQ 0) stops the control loop immediately and measures the processor reaction time from FAULT_TIME to interrupt entry; default safety threshold 3200 mV at start-up; reaction time shown on the OLED
+- `CAPTURE` command: setpoint step captured from the IP FIFO (256 averages at 160 us, 41 ms window) and sent as a CAPTURE block; `telemetry_logger.py --mode capture` saves and analyzes the captures; sample capture session for testing without a board
 
 ### Changed
 
@@ -59,6 +60,7 @@ All notable changes to this project are documented in this file. The format foll
 - `aegis_board_test.c`: `main` renamed to `board_test_run`, called from `aegis_main.c` when SW9 is on
 - The control firmware starts in the STOP state and waits for the RUN command; the temporary status printout is replaced by TELEMETRY
 - README team table extended with the assignments for phases 3 to 7
+- Serial protocol version 1.2: CAPTURE command and reply block
 
 ### Fixed
 

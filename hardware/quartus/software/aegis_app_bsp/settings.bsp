@@ -2,8 +2,8 @@
 <sch:Settings xmlns:sch="http://www.altera.com/embeddedsw/bsp/schema">
         <BspType>hal</BspType>
         <BspVersion>default</BspVersion>
-        <BspGeneratedTimeStamp>Dec 7, 2026 9:44:45 PM</BspGeneratedTimeStamp>
-        <BspGeneratedUnixTimeStamp>1796654686056</BspGeneratedUnixTimeStamp>
+        <BspGeneratedTimeStamp>Dec 7, 2026 9:55:13 PM</BspGeneratedTimeStamp>
+        <BspGeneratedUnixTimeStamp>1796655313065</BspGeneratedUnixTimeStamp>
         <BspGeneratedLocation>C:\Users\HP\Documents\SOC_Design\aegis-soc\hardware\quartus\software\aegis_app_bsp</BspGeneratedLocation>
         <BspSettingsFile>settings.bsp</BspSettingsFile>
         <SopcDesignFile>..\..\aegis_system.sopcinfo</SopcDesignFile>

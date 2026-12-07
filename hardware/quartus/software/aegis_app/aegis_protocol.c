@@ -10,6 +10,8 @@
 
 #define PROTOCOL_FIELD_COUNT 4 //Ten lenh va toi da 3 tham so
 #define PROTOCOL_NUMBER_DIGITS 7 //So chu so toi da cua 1 tham so
+#define PROTOCOL_CAPTURE_TIMEOUT_MILLISECONDS 200 //Thoi gian cho FIFO day toi da
+#define PROTOCOL_CAPTURE_PERIOD_NANOSECONDS (AEGIS_DEFAULT_SAMPLE_DIVIDER*(1<<AEGIS_DEFAULT_AVERAGE_EXPONENT)*AEGIS_NANOSECONDS_PER_CYCLE) //Moi gia tri trung binh cach nhau 500 x 16 x 20 ns = 160 us
 
 static char line[PROTOCOL_LINE_LENGTH]; //Bo dem dong dang nhan
 static int line_length = 0; //So ky tu da nhan trong dong
@@ -110,6 +112,40 @@ static int parse_number(const char *text,unsigned int *value){ //Doi chuoi so th
 	}
 	*value = result;
 	return 0;
+}
+
+static void run_capture(unsigned int new_setpoint){ //Doi diem dat va gui 256 gia tri trung binh dau tien sau buoc, lay tu FIFO
+	unsigned int old_setpoint = control_get_setpoint(); //Diem dat truoc buoc
+	unsigned int start; //Thoi diem bat dau, ms
+	unsigned int count; //So phan tu bat duoc
+	unsigned int index; //Bien chay
+	while(aegis_fifo_count()>0){ //Lay het phan tu cu, FIFO bat dau ghi tu luc nay
+		aegis_read_fifo(0);
+	}
+	control_set_setpoint(new_setpoint); //Ngat timer ke tiep (toi da 1 ms) se dieu khien theo diem dat moi
+	start = control_get_milliseconds();
+	while(aegis_fifo_count()<AEGIS_FIFO_DEPTH && control_get_milliseconds() - start<PROTOCOL_CAPTURE_TIMEOUT_MILLISECONDS){ //Cho FIFO day hoac het thoi gian
+	}
+	count = aegis_fifo_count(); //Thuong la 256
+	alt_putstr("CAPTURE,");
+	print_decimal(start); //Thoi diem buoc, ms
+	alt_putchar(',');
+	print_decimal(old_setpoint); //Diem dat cu, mV
+	alt_putchar(',');
+	print_decimal(new_setpoint); //Diem dat moi, mV
+	alt_putchar(',');
+	print_decimal(PROTOCOL_CAPTURE_PERIOD_NANOSECONDS); //Khoang cach giua 2 mau, ns
+	alt_putchar(',');
+	print_decimal(count); //So mau se gui
+	alt_putchar('\n');
+	for(index = 0; index<count; index++){ //Gui tung mau, cu nhat truoc
+		alt_putstr("SAMPLE,");
+		print_decimal(index);
+		alt_putchar(',');
+		print_decimal(aegis_read_fifo(0)); //Moi lan doc lay ra 1 phan tu
+		alt_putchar('\n');
+	}
+	alt_putstr("CAPTURE_END\n");
 }
 
 static void execute_line(void){ //Tach cac truong trong bo dem line va thuc hien lenh
@@ -218,6 +254,20 @@ static void execute_line(void){ //Tach cac truong trong bo dem line va thuc hien
 		}
 		else{
 			send_telemetry();
+		}
+	}
+	else if(strcmp(fields[0],"CAPTURE")==0){ //CAPTURE,<setpoint>
+		if(field_count!=2){
+			send_error("BAD_ARGUMENT",fields[0]);
+		}
+		else if(numbers[1]<CONTROL_SETPOINT_MINIMUM || numbers[1]>CONTROL_SETPOINT_MAXIMUM){
+			send_error("OUT_OF_RANGE",fields[0]);
+		}
+		else if(control_is_running()==0){ //Chi bat duoc khi vong dieu khien dang chay
+			send_error("NOT_ALLOWED",fields[0]);
+		}
+		else{
+			run_capture(numbers[1]); //Tra loi bang khoi CAPTURE
 		}
 	}
 	else{ //Lenh khong co trong giao thuc
