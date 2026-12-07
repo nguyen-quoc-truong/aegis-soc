@@ -143,7 +143,9 @@ ELF := aegis_app.elf
 
 # Paths to C, C++, and assembly source files.
 C_SRCS += aegis_board_test.c
+C_SRCS += aegis_control.c
 C_SRCS += aegis_driver.c
+C_SRCS += aegis_main.c
 CXX_SRCS :=
 ASM_SRCS :=
 
