@@ -4,6 +4,7 @@
 #include "sys/alt_stdio.h" //alt_putstr, alt_putchar, alt_printf
 #include "altera_avalon_pio_regs.h" //Macro doc ghi thanh ghi PIO
 #include "aegis_driver.h" //Driver IP AEGIS
+#include "aegis_board_test.h" //Khai bao cua module nay
 
 #define EXPECTED_SYSTEM_ID 0xAE015001 //ID dat trong Platform Designer
 #define PWM_CHANNEL 0 //Kenh PWM dung de thu, ra chan GPIO[0]
@@ -74,7 +75,7 @@ void handle_keys(void){ //Xu ly nut nhan bang cach hoi thanh ghi bat canh cua PI
 	IOWR_ALTERA_AVALON_PIO_EDGE_CAP(KEY_BASE,pressed); //Ghi 1 vao cac bit da xu ly de xoa
 }
 
-int main(){
+void board_test_run(void){ //Chuong trinh thu board, chon bang SW9 luc khoi dong
 	unsigned int system_id = IORD(SYSTEM_ID_BASE,0); //Doc ID phan cung
 	unsigned int duty = 0; //Do rong xung hien tai, tu 0 den PWM_PERIOD
 	unsigned int expected; //Dien ap trung binh ly thuyet, mV
@@ -113,5 +114,4 @@ int main(){
 			duty = 0; //Bat dau lai
 		}
 	}
-	return 0;
 }

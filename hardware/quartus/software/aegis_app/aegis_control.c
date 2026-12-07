@@ -1,0 +1,109 @@
+#include "system.h" //CONTROL_TIMER_BASE, CONTROL_TIMER_IRQ
+#include "sys/alt_irq.h" //alt_ic_isr_register
+#include "altera_avalon_timer_regs.h" //Macro thanh ghi timer
+#include "aegis_driver.h" //Driver IP AEGIS
+#include "aegis_control.h" //Khai bao cua module nay
+
+#define CONTROL_OUTPUT_MAXIMUM AEGIS_DEFAULT_PWM_PERIOD //Duty lon nhat bang chu ky PWM
+#define CONTROL_INTEGRAL_MAXIMUM (CONTROL_OUTPUT_MAXIMUM*CONTROL_GAIN_SCALE) //Tich phan lon nhat, ung voi duty 1000
+
+static volatile int running = 0; //1 khi vong dieu khien dang chay
+static volatile unsigned int setpoint = CONTROL_DEFAULT_SETPOINT; //Diem dat, mV
+static volatile int proportional_gain = CONTROL_DEFAULT_PROPORTIONAL_GAIN; //Kp nhan 1000
+static volatile int integral_gain = CONTROL_DEFAULT_INTEGRAL_GAIN; //Ki nhan 1000
+static volatile int integral = 0; //Tong tich phan, da nhan 1000
+static volatile unsigned int measured = 0; //Gia tri do moi nhat, mV
+static volatile unsigned int duty = 0; //Duty hien tai, phan nghin
+static volatile unsigned int milliseconds = 0; //Bo dem thoi gian, tang moi lan ngat
+
+static void control_timer_interrupt(void *context){ //Ham xu ly ngat timer, chay moi 1 ms
+	int error; //Sai so, mV
+	int output; //Duty tinh duoc truoc khi gioi han
+	IOWR_ALTERA_AVALON_TIMER_STATUS(CONTROL_TIMER_BASE,0); //Xoa co ngat cua timer
+	milliseconds = milliseconds + 1; //Them 1 ms
+	measured = aegis_read_average(); //Doc dien ap trung binh moi nhat
+	if(aegis_is_fault()){ //Phan cung da cat PWM
+		running = 0; //Dung vong dieu khien
+	}
+	if(running==0){ //Khong dieu khien: duty 0, xoa tich phan
+		integral = 0;
+		duty = 0;
+		aegis_set_pwm_duty(CONTROL_CHANNEL,0);
+		return;
+	}
+	error = (int)setpoint - (int)measured; //Duong la dien ap con thap
+	output = (proportional_gain*error + integral)/CONTROL_GAIN_SCALE; //PI: thanh phan ty le cong tich phan
+	if((output<CONTROL_OUTPUT_MAXIMUM || error<0) && (output>0 || error>0)){ //Chong bao hoa: chi cong don khi khong day output ra ngoai gioi han
+		integral = integral + integral_gain*error;
+	}
+	if(integral>CONTROL_INTEGRAL_MAXIMUM){ //Gioi han tren cua tich phan
+		integral = CONTROL_INTEGRAL_MAXIMUM;
+	}
+	if(integral<0){ //Duty khong am nen tich phan cung khong am
+		integral = 0;
+	}
+	if(output>CONTROL_OUTPUT_MAXIMUM){ //Gioi han duty
+		output = CONTROL_OUTPUT_MAXIMUM;
+	}
+	if(output<0){
+		output = 0;
+	}
+	duty = output; //Luu de doc ra ngoai
+	aegis_set_pwm_duty(CONTROL_CHANNEL,duty); //Ghi duty moi ra PWM
+}
+
+void control_initialize(void){
+	alt_ic_isr_register(CONTROL_TIMER_IRQ_INTERRUPT_CONTROLLER_ID,CONTROL_TIMER_IRQ,control_timer_interrupt,0,0); //Dang ky ham xu ly ngat IRQ 1
+	IOWR_ALTERA_AVALON_TIMER_STATUS(CONTROL_TIMER_BASE,0); //Xoa co ngat con sot
+	IOWR_ALTERA_AVALON_TIMER_CONTROL(CONTROL_TIMER_BASE,ALTERA_AVALON_TIMER_CONTROL_ITO_MSK|ALTERA_AVALON_TIMER_CONTROL_CONT_MSK|ALTERA_AVALON_TIMER_CONTROL_START_MSK); //Cho phep ngat, chay lien tuc, bat dau dem
+}
+
+int control_start(void){
+	if(aegis_is_fault()){ //Khong cho chay khi dang loi
+		return -1;
+	}
+	integral = 0; //Bat dau tu tich phan 0
+	running = 1;
+	return 0;
+}
+
+void control_stop(void){
+	running = 0; //Ham ngat se dua duty ve 0
+}
+
+int control_is_running(void){
+	return running;
+}
+
+int control_set_setpoint(unsigned int value){
+	if(value<CONTROL_SETPOINT_MINIMUM || value>CONTROL_SETPOINT_MAXIMUM){ //Ngoai khoang cho phep
+		return -1;
+	}
+	setpoint = value;
+	return 0;
+}
+
+int control_set_gains(unsigned int proportional,unsigned int integral_value){
+	if(proportional>CONTROL_GAIN_MAXIMUM || integral_value>CONTROL_GAIN_MAXIMUM){ //Qua lon
+		return -1;
+	}
+	proportional_gain = proportional;
+	integral_gain = integral_value;
+	return 0;
+}
+
+unsigned int control_get_setpoint(void){
+	return setpoint;
+}
+
+unsigned int control_get_measured(void){
+	return measured;
+}
+
+unsigned int control_get_duty(void){
+	return duty;
+}
+
+unsigned int control_get_milliseconds(void){
+	return milliseconds;
+}

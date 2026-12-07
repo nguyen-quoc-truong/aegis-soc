@@ -37,6 +37,7 @@ All notable changes to this project are documented in this file. The format foll
 - Regenerate the board support package for the new system
 - README: board connection table, updated progress, IP search path note, Avalon I2C master in scope, direct memory access controller removed from scope, `pc_app/` renamed to `pc_application/`
 - `aegis_board_test.c` uses `aegis_driver` instead of direct register access
+- `aegis_board_test.c`: `main` renamed to `board_test_run`, called from `aegis_main.c` when SW9 is on
 
 ### Fixed
 
@@ -50,6 +51,8 @@ All notable changes to this project are documented in this file. The format foll
 - Platform Designer system `aegis_system`: Nios II/e processor, 128 KB on-chip memory, JTAG UART, 10-bit LED and switch parallel input/output
 - Nios II base test application (LED chaser)
 - Repository standards: README, contributing guidelines, changelog, pull request and issue templates
+- PI control loop `aegis_control` on the 1 ms `control_timer` interrupt: integer arithmetic with gains scaled by 1000 (default proportional 300, integral 30), output limited to the PWM period, anti-windup, stop on fault
+- `aegis_main.c`: start-up mode selection (SW9 on at reset runs the board test), control firmware with periodic status output
 
 ### Fixed
 
