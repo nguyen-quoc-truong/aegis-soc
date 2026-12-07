@@ -11,6 +11,7 @@ All notable changes to this project are documented in this file. The format foll
 - `aegis_oled` driver for the 0.96 inch SSD1306/SSD1315 OLED over the Avalon I2C master (address detection 0x3C/0x3D, 100 kHz, 5x7 font from space to Z, text and right-aligned numbers)
 - OLED status screen in the control firmware: state, setpoint, measured value, duty and fault source, refreshed every 200 ms; the firmware runs without a display if none is detected
 - `pc_application/telemetry_logger.py`: records TELEMETRY through `nios2-terminal`, runs a setpoint step scenario, saves CSV and computes rise time, overshoot, settling time and steady-state error; offline mode for saved captures; sample session for testing without a board
+- `aegis_user_interface`: key interrupt (IRQ 2) with processing in the main loop; KEY1/KEY2 change the setpoint by 100 mV (limited to 300 to 3000 mV), KEY3 clears a fault or starts and stops the control loop; HEX3 to HEX0 show the measured value or the setpoint (SW0); LEDR show run, fault and fault source
 
 ## [0.2.0] - 2026-12-07
 

@@ -148,6 +148,7 @@ C_SRCS += aegis_driver.c
 C_SRCS += aegis_main.c
 C_SRCS += aegis_protocol.c
 C_SRCS += aegis_oled.c
+C_SRCS += aegis_user_interface.c
 CXX_SRCS :=
 ASM_SRCS :=
 
