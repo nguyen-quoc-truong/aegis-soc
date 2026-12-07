@@ -1,3 +1,4 @@
+#include "aegis_fault.h" //Ngat loi va nguong mac dinh
 #include "system.h" //SWITCH_BASE
 #include "altera_avalon_pio_regs.h" //Doc cong tac
 #include "aegis_driver.h" //Driver IP AEGIS
@@ -23,6 +24,8 @@ static void display_labels(void){ //Ve cac nhan co dinh, chi ve 1 lan
 	oled_print(5,13,"."); //Dau thap phan
 	oled_print(5,15,"%");
 	oled_print(6,0,"FAULT"); //Nguon loi
+	oled_print(7,0,"REACTION"); //Thoi gian phan ung cua CPU khi loi
+	oled_print(7,16,"NS");
 }
 
 static void display_update(void){ //Cap nhat cac gia tri thay doi
@@ -53,6 +56,7 @@ static void display_update(void){ //Cap nhat cac gia tri thay doi
 	else{
 		oled_print(6,DISPLAY_VALUE_COLUMN,"NONE    ");
 	}
+	oled_print_number(7,DISPLAY_VALUE_COLUMN,fault_get_reaction_nanoseconds(),5); //0 khi chua co loi nao
 }
 
 int main(){
@@ -64,6 +68,7 @@ int main(){
 	aegis_initialize(); //Dua IP ve trang thai an toan
 	aegis_enable(CONTROL_ENABLE_FLAGS); //Bat ADC, PWM, fail-safe
 	control_initialize(); //Dang ky ngat va chay timer 1 ms
+	fault_initialize(); //Nguong an toan mac dinh va ngat loi IRQ 0
 	protocol_initialize(); //Gui dong INFO, he thong o trang thai STOP cho lenh RUN
 	user_interface_initialize(); //Tat HEX, LED va bat ngat nut nhan
 	display_present = (oled_initialize()==0); //Khong co man hinh thi firmware van chay

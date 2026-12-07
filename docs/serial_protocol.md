@@ -1,6 +1,6 @@
 # AEGIS Serial Protocol
 
-Version 1.0 – 2026-12-07
+Version 1.1 – 2026-12-07
 
 Text protocol between the Nios II firmware and the PC monitoring application over the JTAG UART. On the PC side the application exchanges data with the board through `nios2-terminal`.
 
@@ -94,6 +94,7 @@ ERROR,<error_code>,<command>
 | `CLEAR` | none | | Clear a fault (state `FAULT` to `STOP`) |
 | `RATE,<rate>` | messages per second | 1 to 50 | Change the TELEMETRY rate |
 | `STATUS` | none | | Send one TELEMETRY line immediately |
+Default thresholds after reset: high 3200 mV, low disabled. The `THRESHOLD` command overrides them.
 
 ## 4. States
 
@@ -156,3 +157,4 @@ ERROR,<error_code>,<command>
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | 2026-12-07 | First version |
+| 1.1 | 2026-12-07 | Default thresholds documented (high 3200 mV, low disabled) |
