@@ -103,8 +103,6 @@ vsim -do run_<module>.do
 
 Issue numbers refer to the GitHub issues of this repository, where the current status of each task is tracked.
 
-Roles cover Phase 2 (IP design). Assignments for later phases will be updated in this table.
-
 ## 8. Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the Git workflow and coding guidelines, and [CHANGELOG.md](CHANGELOG.md) for the version history.

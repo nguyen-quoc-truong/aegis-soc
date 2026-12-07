@@ -4,9 +4,11 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-07
+
 ### Added
 
-- Register map specification version 2.0 for `aegis_data_acquisition_controller`
+- Register map specification version 1.0 for `aegis_data_acquisition_controller`
 - C register header `aegis_data_acquisition_controller_registers.h`
 - Team roles and responsibilities in README
 - Naming rule (full words, no abbreviations) in CONTRIBUTING
@@ -48,7 +50,7 @@ All notable changes to this project are documented in this file. The format foll
 
 - `synchronous_fifo`: default `ADDRESS_WIDTH` changed from 9 to 8 to match `DEPTH` = 256; testbench now uses the default parameters
 
-## [0.2.0] - 2026-12-07
+## [0.1.0] - 2026-11-11
 
 ### Added
 
