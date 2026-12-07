@@ -146,6 +146,7 @@ C_SRCS += aegis_board_test.c
 C_SRCS += aegis_control.c
 C_SRCS += aegis_driver.c
 C_SRCS += aegis_main.c
+C_SRCS += aegis_protocol.c
 CXX_SRCS :=
 ASM_SRCS :=
 
