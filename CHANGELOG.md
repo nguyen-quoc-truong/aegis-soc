@@ -16,6 +16,9 @@ All notable changes to this project are documented in this file. The format foll
 - `pwm_generator` (glitch-free period and duty update, force-off input) with self-checking testbench (10 test cases)
 - `fault_controller` (threshold comparator, latched fault flags, first-event time and value log) with self-checking testbench (22 test cases)
 - `aegis_data_acquisition_controller` top-level (Avalon-MM register interface, sample timer, read side effects on the second read cycle, interrupt logic, four PWM channels with fail-safe) with self-checking testbench (38 test cases)
+- Platform Designer component for `aegis_data_acquisition_controller` and project IP search path
+- System integration: data acquisition controller (IRQ 0), `control_timer` 1 ms interval timer (IRQ 1), `key` PIO with falling-edge capture (IRQ 2), `hex_low` and `hex_high` PIOs for six seven-segment displays, `system_id`
+- Timing constraints `aegis_top.sdc`: 50 MHz system clock, JTAG clock and I/O exceptions
 
 ### Changed
 
@@ -25,6 +28,9 @@ All notable changes to this project are documented in this file. The format foll
 - Update the board support package settings and the base test application for the new names
 - Rewrite README and CONTRIBUTING with the new directory structure
 - Register map version 1.1: SCK frequency changed from 2.5 MHz to 12.5 MHz
+- `aegis_top` exposes HEX0 to HEX5, the LTC2308 ADC pins and GPIO[3:0] for the four PWM outputs
+- Move the JTAG UART interrupt to IRQ 5 so the data acquisition controller has the highest priority
+- Regenerate the board support package for the new system
 
 ### Fixed
 
