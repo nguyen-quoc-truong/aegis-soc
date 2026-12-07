@@ -53,6 +53,8 @@ set_global_assignment -name QIP_FILE aegis_system/synthesis/aegis_system.qip
 set_global_assignment -name VERILOG_FILE aegis_top.v
 set_global_assignment -name IP_SEARCH_PATHS "../ip/**/*"
 set_global_assignment -name SDC_FILE aegis_top.sdc
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to GPIO[4]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to GPIO[5]
 set_global_assignment -name POWER_PRESET_COOLING_SOLUTION "23 MM HEAT SINK WITH 200 LFPM AIRFLOW"
 set_global_assignment -name POWER_BOARD_THERMAL_MODEL "NONE (CONSERVATIVE)"
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to CLOCK2_50

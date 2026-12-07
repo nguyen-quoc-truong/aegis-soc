@@ -13,8 +13,12 @@ module aegis_top( //Top-level cua project, noi he thong Nios II ra chan board DE
     output ADC_SCLK, //Chan SCK cua LTC2308
     output ADC_DIN, //Chan SDI cua LTC2308, du lieu cau hinh vao ADC
     input ADC_DOUT, //Chan SDO cua LTC2308, ket qua tu ADC ra
-    output [3:0] GPIO //4 kenh PWM ra header GPIO, chan GPIO_0 den GPIO_3
+    inout [5:0] GPIO //GPIO[3:0] la 4 kenh PWM, GPIO[4] la SCL, GPIO[5] la SDA cua I2C
 );
+    wire i2c_clock_output_enable; //Bang 1 thi keo SCL xuong 0
+    wire i2c_data_output_enable; //Bang 1 thi keo SDA xuong 0
+    assign GPIO[4] = i2c_clock_output_enable ? 1'b0 : 1'bz; //Open-drain: chi keo xuong 0, muc 1 do dien tro keo len tao ra
+    assign GPIO[5] = i2c_data_output_enable ? 1'b0 : 1'bz; //Open-drain cho SDA
     aegis_system aegis_system_instance( //He thong Nios II tao boi Platform Designer
         .clock_clk (CLOCK_50), //Clock 50 MHz
         .reset_reset_n (KEY[0]), //KEY0 la nut reset
@@ -27,6 +31,10 @@ module aegis_top( //Top-level cua project, noi he thong Nios II ra chan board DE
         .adc_sck (ADC_SCLK), //Ra chan SCK
         .adc_sdi (ADC_DIN), //Ra chan SDI
         .adc_sdo (ADC_DOUT), //Vao tu chan SDO
-        .pwm_pwm (GPIO) //4 kenh PWM
+        .i2c_scl_in (GPIO[4]), //Doc muc that tren SCL
+        .i2c_sda_in (GPIO[5]), //Doc muc that tren SDA, gom ca bit ACK tu OLED
+        .i2c_scl_oe (i2c_clock_output_enable), //IP yeu cau keo SCL xuong
+        .i2c_sda_oe (i2c_data_output_enable), //IP yeu cau keo SDA xuong
+        .pwm_pwm (GPIO[3:0]) //4 kenh PWM
     );
 endmodule

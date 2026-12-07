@@ -2,8 +2,8 @@
 <sch:Settings xmlns:sch="http://www.altera.com/embeddedsw/bsp/schema">
         <BspType>hal</BspType>
         <BspVersion>default</BspVersion>
-        <BspGeneratedTimeStamp>Dec 7, 2026 1:55:56 PM</BspGeneratedTimeStamp>
-        <BspGeneratedUnixTimeStamp>1796626556166</BspGeneratedUnixTimeStamp>
+        <BspGeneratedTimeStamp>Dec 7, 2026 3:24:45 PM</BspGeneratedTimeStamp>
+        <BspGeneratedUnixTimeStamp>1796631885492</BspGeneratedUnixTimeStamp>
         <BspGeneratedLocation>C:\Users\HP\Documents\SOC_Design\aegis-soc\hardware\quartus\software\aegis_app_bsp</BspGeneratedLocation>
         <BspSettingsFile>settings.bsp</BspSettingsFile>
         <SopcDesignFile>..\..\aegis_system.sopcinfo</SopcDesignFile>
@@ -911,50 +911,56 @@
                 <attributes/>
         </MemoryMap>
         <MemoryMap>
+                <slaveDescriptor>i2c_master</slaveDescriptor>
+                <addressRange>0x00041080 - 0x000410BF</addressRange>
+                <addressSpan>64</addressSpan>
+                <attributes/>
+        </MemoryMap>
+        <MemoryMap>
                 <slaveDescriptor>control_timer</slaveDescriptor>
-                <addressRange>0x00041080 - 0x0004109F</addressRange>
+                <addressRange>0x000410C0 - 0x000410DF</addressRange>
                 <addressSpan>32</addressSpan>
                 <attributes>timer</attributes>
         </MemoryMap>
         <MemoryMap>
                 <slaveDescriptor>hex_high</slaveDescriptor>
-                <addressRange>0x000410A0 - 0x000410AF</addressRange>
-                <addressSpan>16</addressSpan>
-                <attributes/>
-        </MemoryMap>
-        <MemoryMap>
-                <slaveDescriptor>hex_low</slaveDescriptor>
-                <addressRange>0x000410B0 - 0x000410BF</addressRange>
-                <addressSpan>16</addressSpan>
-                <attributes/>
-        </MemoryMap>
-        <MemoryMap>
-                <slaveDescriptor>key</slaveDescriptor>
-                <addressRange>0x000410C0 - 0x000410CF</addressRange>
-                <addressSpan>16</addressSpan>
-                <attributes/>
-        </MemoryMap>
-        <MemoryMap>
-                <slaveDescriptor>switch</slaveDescriptor>
-                <addressRange>0x000410D0 - 0x000410DF</addressRange>
-                <addressSpan>16</addressSpan>
-                <attributes/>
-        </MemoryMap>
-        <MemoryMap>
-                <slaveDescriptor>led</slaveDescriptor>
                 <addressRange>0x000410E0 - 0x000410EF</addressRange>
                 <addressSpan>16</addressSpan>
                 <attributes/>
         </MemoryMap>
         <MemoryMap>
+                <slaveDescriptor>hex_low</slaveDescriptor>
+                <addressRange>0x000410F0 - 0x000410FF</addressRange>
+                <addressSpan>16</addressSpan>
+                <attributes/>
+        </MemoryMap>
+        <MemoryMap>
+                <slaveDescriptor>key</slaveDescriptor>
+                <addressRange>0x00041100 - 0x0004110F</addressRange>
+                <addressSpan>16</addressSpan>
+                <attributes/>
+        </MemoryMap>
+        <MemoryMap>
+                <slaveDescriptor>switch</slaveDescriptor>
+                <addressRange>0x00041110 - 0x0004111F</addressRange>
+                <addressSpan>16</addressSpan>
+                <attributes/>
+        </MemoryMap>
+        <MemoryMap>
+                <slaveDescriptor>led</slaveDescriptor>
+                <addressRange>0x00041120 - 0x0004112F</addressRange>
+                <addressSpan>16</addressSpan>
+                <attributes/>
+        </MemoryMap>
+        <MemoryMap>
                 <slaveDescriptor>system_id</slaveDescriptor>
-                <addressRange>0x000410F0 - 0x000410F7</addressRange>
+                <addressRange>0x00041130 - 0x00041137</addressRange>
                 <addressSpan>8</addressSpan>
                 <attributes/>
         </MemoryMap>
         <MemoryMap>
                 <slaveDescriptor>jtag_uart</slaveDescriptor>
-                <addressRange>0x000410F8 - 0x000410FF</addressRange>
+                <addressRange>0x00041138 - 0x0004113F</addressRange>
                 <addressSpan>8</addressSpan>
                 <attributes>printable</attributes>
         </MemoryMap>
