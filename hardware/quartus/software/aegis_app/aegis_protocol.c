@@ -50,6 +50,12 @@ static const char *state_name(void){ //Trang thai he thong theo giao thuc
 	return "STOP";
 }
 
+static int output_has_space(void){ //Tra ve 1 neu bo dem ghi cua JTAG UART con du cho 1 dong, tranh treo khi khong co terminal doc
+	unsigned int control = IORD_ALTERA_AVALON_JTAG_UART_CONTROL(JTAG_UART_BASE); //Thanh ghi CONTROL, bit 31:16 la WSPACE
+	unsigned int space = (control&ALTERA_AVALON_JTAG_UART_CONTROL_WSPACE_MSK)>>ALTERA_AVALON_JTAG_UART_CONTROL_WSPACE_OFST; //So byte con trong
+	return space>=PROTOCOL_LINE_LENGTH;
+}
+
 static void send_ok(const char *command){ //Gui OK,<lenh>
 	alt_putstr("OK,");
 	alt_putstr(command);
@@ -318,7 +324,7 @@ void protocol_poll(void){
 		receive_character(data&ALTERA_AVALON_JTAG_UART_DATA_DATA_MSK); //8 bit thap la ky tu
 	}
 	if(aegis_is_fault()){ //Dang loi
-		if(fault_reported==0){ //Loi moi, chua bao
+		if(fault_reported==0 && output_has_space()){ //Loi moi, chua bao, va terminal dang doc
 			send_fault();
 			fault_reported = 1;
 		}
@@ -329,6 +335,8 @@ void protocol_poll(void){
 	now = control_get_milliseconds();
 	if(now - last_telemetry_time>=1000/telemetry_rate){ //Den luc gui TELEMETRY
 		last_telemetry_time = now;
-		send_telemetry();
+		if(output_has_space()){ //Khong co terminal thi bo qua dong nay, khong cho
+			send_telemetry();
+		}
 	}
 }
