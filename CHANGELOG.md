@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format foll
 ### Added
 
 - Signal Tap configuration `aegis_signal_tap.stp`: LTC2308 pins (CONVST, SCLK, SDI, SDO) and PWM channel 0 sampled at 50 MHz, 4096 samples, trigger on the rising edge of CONVST
+- Lab procedure `docs/lab_procedure.md` for the first board session: wiring, FPGA programming, firmware download, board test, Signal Tap capture, serial protocol test, result tables and troubleshooting
 
 ## [0.2.0] - 2026-12-07
 
