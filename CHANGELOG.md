@@ -15,10 +15,17 @@ All notable changes to this project are documented in this file. The format foll
 - `aegis_fault`: fault interrupt (IRQ 0) stops the control loop immediately and measures the processor reaction time from FAULT_TIME to interrupt entry; default safety threshold 3200 mV at start-up; reaction time shown on the OLED
 - `CAPTURE` command: setpoint step captured from the IP FIFO (256 averages at 160 us, 41 ms window) and sent as a CAPTURE block; `telemetry_logger.py --mode capture` saves and analyzes the captures; sample capture session for testing without a board
 - PC monitoring application `pc_application/aegis_monitor.py` (Tkinter and Matplotlib): connection through `nios2-terminal`, real-time plot of setpoint, measured value and duty, buttons for every protocol command, CSV logging, offline replay of recorded sessions; simulated sample session and `pc_application/README.md`
+- `aegis_monitor.py`: Matplotlib navigation toolbar for zoom, pan and saving the plot
+- `pc_application/steady_state.py`: minimum, maximum and mean of the measured value for each setpoint in a telemetry CSV file
 
 ### Changed
 
 - Serial protocol version 1.1: default thresholds documented
+- `telemetry_logger.py`: step scenario waits 5 s at 500, 1000, 1650, 2500 and 3000 mV; capture scenario covers 500 to 1500, 1500 to 2500 and 2500 to 1000 mV
+
+### Fixed
+
+- `aegis_monitor.py`: the plot is cleared when the board resets
 
 ## [0.2.0] - 2026-12-07
 
@@ -67,7 +74,7 @@ All notable changes to this project are documented in this file. The format foll
 
 - Firmware no longer stops responding to keys and display updates when no terminal reads the JTAG UART (TELEMETRY skipped, FAULT delayed until the write buffer has space)
 
-## [0.2.0] - 2026-12-07
+## [0.1.0] - 2026-11-11
 
 ### Added
 

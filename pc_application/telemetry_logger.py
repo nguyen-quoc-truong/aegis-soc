@@ -6,22 +6,24 @@ import time #Do va cho thoi gian
 
 DEFAULT_TERMINAL = r"C:\intelFPGA_lite\18.1\quartus\bin64\nios2-terminal.exe" #Duong dan mac dinh cua nios2-terminal
 TELEMETRY_FIELDS = ["timestamp", "setpoint", "measured", "duty", "state", "fault_source"] #Cac truong cua dong TELEMETRY theo giao thuc
-STEP_SCENARIO = [ #Kich ban do dap ung buoc bang TELEMETRY: lenh va so giay cho sau lenh
-    ("RATE,50", 0.5), #TELEMETRY 50 dong moi giay, 20 ms mot diem
-    ("SET,500", 0.5), #Diem dat ban dau
-    ("RUN", 1.5), #Bat vong dieu khien, buoc tu 0 len 500 mV
-    ("SET,1500", 1.5), #Buoc len 1000 mV
-    ("SET,2500", 1.5), #Buoc len 1000 mV o vung cao
-    ("SET,1000", 1.5), #Buoc xuong 1500 mV
-    ("STOP", 0.5), #Ket thuc
+STEP_SCENARIO = [ #Kich ban do xac lap: lenh va so giay cho sau lenh
+    ("RATE,20", 0.5),
+    ("SET,500", 0.5),
+    ("RUN", 5.0),
+    ("SET,1000", 5.0),
+    ("SET,1650", 5.0),
+    ("SET,2500", 5.0),
+    ("SET,3000", 5.0),
+    ("STOP", 0.5),
 ]
-CAPTURE_SCENARIO = [ #Kich ban bat dap ung buoc bang FIFO: lenh va so giay cho sau lenh
-    ("RATE,5", 0.5), #Giam TELEMETRY cho de theo doi
-    ("SET,500", 0.5), #Diem dat ban dau
-    ("RUN", 1.5), #Chay va cho xac lap
-    ("CAPTURE,1500", 3.0), #Buoc len 1500 mV, cho gui het 256 mau
-    ("CAPTURE,1000", 3.0), #Buoc xuong 1000 mV
-    ("STOP", 0.5), #Ket thuc
+CAPTURE_SCENARIO = [ #Kich ban dap ung buoc bang FIFO
+    ("RATE,5", 0.5),
+    ("SET,500", 0.5),
+    ("RUN", 1.5),
+    ("CAPTURE,1500", 3.0),
+    ("CAPTURE,2500", 3.0),
+    ("CAPTURE,1000", 3.0),
+    ("STOP", 0.5),
 ]
 SETTLING_BAND_RATIO = 0.02 #Dai xac lap 2 phan tram do lon buoc
 SETTLING_BAND_MINIMUM = 20 #Dai xac lap khong nho hon 20 mV vi nhieu ADC
