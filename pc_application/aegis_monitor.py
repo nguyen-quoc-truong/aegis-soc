@@ -8,7 +8,7 @@ import tkinter as tk #Thu vien giao dien
 from collections import deque #Bo dem vong cho du lieu do thi
 from tkinter import filedialog, messagebox, ttk #Hop thoai va cac thanh phan giao dien
 
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg #Nhung do thi Matplotlib vao Tkinter
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk #Nhung do thi Matplotlib vao Tkinter va thanh cong cu phong to, keo do thi
 from matplotlib.figure import Figure #Do thi
 
 DEFAULT_TERMINAL = r"C:\intelFPGA_lite\18.1\quartus\bin64\nios2-terminal.exe" #Duong dan mac dinh cua nios2-terminal
@@ -156,6 +156,8 @@ class MonitorApplication(tk.Tk): #Cua so chinh
         self.duty_axis.grid(True)
         self.figure.tight_layout()
         self.canvas = FigureCanvasTkAgg(self.figure, master=self)
+        self.toolbar = NavigationToolbar2Tk(self.canvas, self, pack_toolbar=False) #Thanh cong cu: Home, Back, Forward, Pan, Zoom, Save
+        self.toolbar.pack(side=tk.BOTTOM, fill=tk.X) #Dat thanh cong cu duoi do thi, phai pack truoc do thi
         self.canvas.get_tk_widget().pack(side=tk.RIGHT, fill=tk.BOTH, expand=True)
 
     def add_message(self, text): #Them 1 dong vao khung Messages, giu 200 dong gan nhat
@@ -230,6 +232,8 @@ class MonitorApplication(tk.Tk): #Cua so chinh
                 timestamp, setpoint, measured, duty = (int(value) for value in fields[1:5])
             except ValueError: #Dong bi loi, bo qua
                 return
+            if self.times and timestamp / 1000 < self.times[-1]: #Board vua reset, thoi gian dem lai tu 0 nen xoa du lieu cu
+                self.clear_data()
             self.times.append(timestamp / 1000)
             self.setpoints.append(setpoint)
             self.measured.append(measured)
@@ -269,7 +273,8 @@ class MonitorApplication(tk.Tk): #Cua so chinh
             self.measured_line.set_data(self.times, self.measured)
             self.duty_line.set_data(self.times, self.duties)
             latest = self.times[-1]
-            self.voltage_axis.set_xlim(max(0, latest - PLOT_WINDOW_SECONDS), max(PLOT_WINDOW_SECONDS, latest))
+            if not self.toolbar.mode: #Chi tu cuon theo thoi gian khi khong bat Zoom hay Pan
+                self.voltage_axis.set_xlim(max(0, latest - PLOT_WINDOW_SECONDS), max(PLOT_WINDOW_SECONDS, latest))
             self.canvas.draw_idle()
         self.after(REFRESH_MILLISECONDS, self.refresh)
 
