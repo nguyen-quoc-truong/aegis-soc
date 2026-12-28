@@ -13,8 +13,8 @@
 | Version | Date | Author | Changes |
 |---|---|---|---|
 | 1.0 | 2026-11-15 | AEGIS group | Initial frozen register map |
-| 1.1 | 2026-11-16 | AEGIS group | SCK frequency changed to 12.5 MHz so one
-| 1.2 | 2026-12-28 | AEGIS group | DMA master, DMA registers and two-channel scanning (section 9) | frame fits in the minimum sample period |
+| 1.1 | 2026-11-16 | AEGIS group | SCK frequency changed to 12.5 MHz so one frame fits in the minimum sample period |
+| 1.2 | 2026-12-28 | AEGIS group | DMA master, DMA registers and two-channel scanning (section 9) |scanning (section 9) | frame fits in the minimum sample period |
 ---
 
 ## 1. Overview
@@ -151,7 +151,7 @@ where `offset` is the **word** offset. Byte address = `BASE + 4 × offset`.
 | 15:0 | DIVIDER | Read/Write | 500 | Clock cycles between two conversion starts |
 
 - Sample rate = 50 MHz / DIVIDER. The reset value 500 gives 100,000 samples per second.
-- Minimum DIVIDER = 300 (6 microseconds). One conversion frame takes about 2.8 microseconds. Smaller values are treated as 300.Smaller values are treated as 300.
+- Minimum DIVIDER = 300 (6 microseconds). One conversion frame takes about 2.8 microseconds. Smaller values are treated as 300.
 
 ### 5.4 STATUS (0x03)
 
