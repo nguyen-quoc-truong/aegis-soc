@@ -6,9 +6,11 @@
 #include "aegis_driver.h" //Driver IP AEGIS
 #include "aegis_control.h" //Vong dieu khien PI
 #include "aegis_board_test.h" //print_decimal
+#include "aegis_recorder.h" //Ghi mau tho bang DMA
 #include "aegis_protocol.h" //Khai bao cua module nay
 
 #define PROTOCOL_FIELD_COUNT 4 //Ten lenh va toi da 3 tham so
+#define PROTOCOL_RAW_SAMPLES_PER_LINE 16 //So mau tren 1 dong RAW
 #define PROTOCOL_NUMBER_DIGITS 7 //So chu so toi da cua 1 tham so
 #define PROTOCOL_CAPTURE_TIMEOUT_MILLISECONDS 200 //Thoi gian cho FIFO day toi da
 #define PROTOCOL_CAPTURE_PERIOD_NANOSECONDS (AEGIS_DEFAULT_SAMPLE_DIVIDER*(1<<AEGIS_DEFAULT_AVERAGE_EXPONENT)*AEGIS_NANOSECONDS_PER_CYCLE) //Moi gia tri trung binh cach nhau 500 x 16 x 20 ns = 160 us
@@ -23,6 +25,13 @@ static int fault_reported = 0; //1 khi da gui dong FAULT cho loi hien tai
 static void print_hexadecimal(unsigned int value){ //In 8 chu so hex viet hoa, alt_printf chi in chu thuong
 	int shift; //Vi tri 4 bit dang in
 	for(shift = 28; shift>=0; shift = shift - 4){
+		alt_putchar("0123456789ABCDEF"[(value>>shift)&0xF]); //Lay 4 bit, doi sang ky tu hex
+	}
+}
+
+static void print_sample(unsigned int value){ //In 1 mau 12 bit bang 3 chu so hex, nhanh hon so thap phan vi khong can phep chia
+	int shift; //Vi tri 4 bit dang in
+	for(shift = 8; shift>=0; shift = shift - 4){
 		alt_putchar("0123456789ABCDEF"[(value>>shift)&0xF]); //Lay 4 bit, doi sang ky tu hex
 	}
 }
@@ -154,6 +163,37 @@ static void run_capture(unsigned int new_setpoint){ //Doi diem dat va gui 256 gi
 	alt_putstr("CAPTURE_END\n");
 }
 
+static void run_record(unsigned int channel){ //Ghi 8000 mau tho cua 1 kenh bang DMA roi gui len may tinh
+	unsigned int start = control_get_milliseconds(); //Thoi diem bat dau, ms
+	unsigned int index; //Bien chay
+	if(recorder_capture(channel)!=0){ //DMA khong bao xong
+		send_error("TIMEOUT","RECORD");
+		return;
+	}
+	alt_putstr("RECORD,");
+	print_decimal(start); //Thoi diem bat dau, ms
+	alt_putchar(',');
+	print_decimal(channel); //Kenh ADC
+	alt_putchar(',');
+	print_decimal(RECORDER_PERIOD_NANOSECONDS); //Khoang cach giua 2 mau, ns
+	alt_putchar(',');
+	print_decimal(RECORDER_SAMPLE_COUNT); //So mau se gui
+	alt_putchar(',');
+	print_decimal(recorder_get_lost_count()); //So mau DMA lam mat trong lan ghi nay
+	alt_putchar('\n');
+	for(index = 0; index<RECORDER_SAMPLE_COUNT; index++){
+		if(index%PROTOCOL_RAW_SAMPLES_PER_LINE==0){ //Dau dong moi
+			alt_putstr("RAW,");
+			print_decimal(index); //So thu tu cua mau dau tien trong dong
+			alt_putchar(',');
+		}
+		print_sample(recorder_get_sample(index));
+		if(index%PROTOCOL_RAW_SAMPLES_PER_LINE==PROTOCOL_RAW_SAMPLES_PER_LINE - 1){ //Het dong
+			alt_putchar('\n');
+		}
+	}
+	alt_putstr("RECORD_END\n");
+}
 static void execute_line(void){ //Tach cac truong trong bo dem line va thuc hien lenh
 	char *fields[PROTOCOL_FIELD_COUNT]; //Con tro toi dau moi truong
 	unsigned int numbers[PROTOCOL_FIELD_COUNT]; //Gia tri so cua cac tham so, numbers[1] la tham so dau tien
@@ -274,6 +314,17 @@ static void execute_line(void){ //Tach cac truong trong bo dem line va thuc hien
 		}
 		else{
 			run_capture(numbers[1]); //Tra loi bang khoi CAPTURE
+		}
+	}
+	else if(strcmp(fields[0],"RECORD")==0){ //RECORD,<channel>
+		if(field_count!=2){
+			send_error("BAD_ARGUMENT",fields[0]);
+		}
+		else if(numbers[1]>RECORDER_CHANNEL_MAXIMUM){
+			send_error("OUT_OF_RANGE",fields[0]);
+		}
+		else{
+			run_record(numbers[1]); //Tra loi bang khoi RECORD
 		}
 	}
 	else{ //Lenh khong co trong giao thuc

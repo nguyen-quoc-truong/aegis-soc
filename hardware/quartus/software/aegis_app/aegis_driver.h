@@ -23,6 +23,11 @@ void aegis_initialize(void); //Dua IP ve trang thai an toan: tat het, xoa loi, x
 void aegis_enable(unsigned int flags); //Bat cac bit AEGIS_CONTROL_ADC_ENABLE, PWM_ENABLE, FAILSAFE_ENABLE
 void aegis_disable(unsigned int flags); //Tat cac bit tuong tu
 void aegis_configure_adc(unsigned int channel,unsigned int exponent); //Chon kenh ADC va so mu trung binh
+void aegis_configure_scan(unsigned int second_channel,unsigned int exponent); //Doc luan phien kenh 0 va kenh thu hai
+void aegis_dma_start(unsigned int base_address,unsigned int length_words); //DMA ghi mau tho vong quanh vung nho nay
+void aegis_dma_stop(void); //Dung DMA, vi tri ghi quay ve 0
+unsigned int aegis_dma_word_index(void); //Vi tri tu DMA sap ghi
+unsigned int aegis_dma_lost_count(void); //Tong so mau DMA lam mat tu luc reset
 void aegis_set_sample_divider(unsigned int cycles); //Doi chu ky lay mau, toi thieu 300
 void aegis_set_pwm_period(unsigned int channel,unsigned int period); //Doi chu ky PWM cua 1 kenh
 void aegis_set_pwm_duty(unsigned int channel,unsigned int duty); //Doi do rong xung cua 1 kenh

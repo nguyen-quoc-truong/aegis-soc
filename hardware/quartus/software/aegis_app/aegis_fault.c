@@ -11,7 +11,7 @@ static void fault_interrupt(void *context){ //Ham xu ly ngat IRQ 0, uu tien cao 
 	unsigned int now = aegis_read_timestamp(); //Doc thoi gian ngay khi vao ngat, truoc moi viec khac
 	unsigned int status = aegis_read_interrupt_status(); //Nguon ngat dang bat
 	aegis_fault_log log; //Thong tin loi do IP chot lai
-	aegis_clear_interrupts(status); //Write-one-to-clear cac co vua doc, neu khong ngat se goi lai mai
+	aegis_clear_interrupts(status&AEGIS_INTERRUPT_FAULT); //Chi xoa co loi, giu lai co cua DMA cho aegis_recorder
 	if(status&AEGIS_INTERRUPT_FAULT){ //Ngat do loi
 		control_stop(); //Dung vong dieu khien ngay, khong cho toi ngat timer ke tiep
 		aegis_read_fault_log(&log);

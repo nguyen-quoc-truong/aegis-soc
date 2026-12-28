@@ -16,6 +16,11 @@
 #define AEGIS_REGISTER_INTERRUPT_ENABLE 0x0C
 #define AEGIS_REGISTER_INTERRUPT_STATUS 0x0D
 #define AEGIS_REGISTER_TIMESTAMP 0x0E
+#define AEGIS_REGISTER_DMA_CONTROL 0x18
+#define AEGIS_REGISTER_DMA_BASE_ADDRESS 0x19
+#define AEGIS_REGISTER_DMA_LENGTH 0x1A
+#define AEGIS_REGISTER_DMA_WORD_INDEX 0x1B
+#define AEGIS_REGISTER_DMA_LOST_COUNT 0x1C
 #define AEGIS_REGISTER_PWM_PERIOD(channel) (0x10 + 2*(channel))
 #define AEGIS_REGISTER_PWM_DUTY(channel) (0x11 + 2*(channel))
 //CONTROL bits
@@ -39,8 +44,13 @@
 #define AEGIS_INTERRUPT_NEW_AVERAGE (1<<0)
 #define AEGIS_INTERRUPT_FIFO_HALF_FULL (1<<1)
 #define AEGIS_INTERRUPT_FAULT (1<<2)
+#define AEGIS_INTERRUPT_DMA_HALF (1<<3)
+#define AEGIS_INTERRUPT_DMA_FULL (1<<4)
+//DMA_CONTROL bits
+#define AEGIS_DMA_ENABLE (1<<0)
 //Field helpers
 #define AEGIS_ADC_CONFIG_VALUE(channel,exponent) (((channel)&0x7)|(((exponent)&0x7)<<4))
+#define AEGIS_ADC_CONFIG_SCAN_VALUE(first_channel,second_channel,exponent) (AEGIS_ADC_CONFIG_VALUE(first_channel,exponent)|(1<<7)|(((second_channel)&0x7)<<8))
 #define AEGIS_SAMPLE_VALUE(word) ((word)&0xFFF)
 #define AEGIS_SAMPLE_CHANNEL(word) (((word)>>12)&0x7)
 //Register access

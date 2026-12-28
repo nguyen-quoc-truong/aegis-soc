@@ -3,7 +3,7 @@
 
 #define AEGIS_BASE DATA_ACQUISITION_CONTROLLER_BASE //Dia chi IP AEGIS
 #define AEGIS_ENABLE_MASK (AEGIS_CONTROL_ADC_ENABLE|AEGIS_CONTROL_PWM_ENABLE|AEGIS_CONTROL_FAILSAFE_ENABLE) //3 bit bat tat giu gia tri trong CONTROL
-#define AEGIS_INTERRUPT_ALL (AEGIS_INTERRUPT_NEW_AVERAGE|AEGIS_INTERRUPT_FIFO_HALF_FULL|AEGIS_INTERRUPT_FAULT) //Ca 3 nguon ngat
+#define AEGIS_INTERRUPT_ALL (AEGIS_INTERRUPT_NEW_AVERAGE|AEGIS_INTERRUPT_FIFO_HALF_FULL|AEGIS_INTERRUPT_FAULT|AEGIS_INTERRUPT_DMA_HALF|AEGIS_INTERRUPT_DMA_FULL) //Ca 5 nguon ngat
 
 static unsigned int read_enable_flags(void){ //Doc 3 bit bat tat hien tai trong CONTROL
 	return AEGIS_READ(AEGIS_BASE,AEGIS_REGISTER_CONTROL)&AEGIS_ENABLE_MASK;
@@ -16,6 +16,7 @@ static void write_control(unsigned int enable_flags,unsigned int pulse_flags){ /
 void aegis_initialize(void){
 	unsigned int channel; //Bien chay cho 4 kenh PWM
 	write_control(0,AEGIS_CONTROL_FAULT_CLEAR); //Tat het va xoa loi con sot lai
+	aegis_dma_stop(); //DMA khong chay khi khoi dong
 	aegis_set_sample_divider(AEGIS_DEFAULT_SAMPLE_DIVIDER); //Chu ky lay mau mac dinh
 	aegis_configure_adc(0,AEGIS_DEFAULT_AVERAGE_EXPONENT); //Kenh 0, trung binh 16 mau
 	for(channel = 0; channel<AEGIS_PWM_CHANNEL_COUNT; channel++){
@@ -40,6 +41,28 @@ void aegis_disable(unsigned int flags){
 
 void aegis_configure_adc(unsigned int channel,unsigned int exponent){
 	AEGIS_WRITE(AEGIS_BASE,AEGIS_REGISTER_ADC_CONFIG,AEGIS_ADC_CONFIG_VALUE(channel,exponent)); //IP tu xoa bo trung binh khi ghi thanh ghi nay
+}
+
+void aegis_configure_scan(unsigned int second_channel,unsigned int exponent){
+	AEGIS_WRITE(AEGIS_BASE,AEGIS_REGISTER_ADC_CONFIG,AEGIS_ADC_CONFIG_SCAN_VALUE(0,second_channel,exponent)); //Kenh 0 luon la kenh cua vong dieu khien
+}
+
+void aegis_dma_start(unsigned int base_address,unsigned int length_words){
+	AEGIS_WRITE(AEGIS_BASE,AEGIS_REGISTER_DMA_BASE_ADDRESS,base_address); //Dat vung nho truoc khi bat
+	AEGIS_WRITE(AEGIS_BASE,AEGIS_REGISTER_DMA_LENGTH,length_words);
+	AEGIS_WRITE(AEGIS_BASE,AEGIS_REGISTER_DMA_CONTROL,AEGIS_DMA_ENABLE);
+}
+
+void aegis_dma_stop(void){
+	AEGIS_WRITE(AEGIS_BASE,AEGIS_REGISTER_DMA_CONTROL,0);
+}
+
+unsigned int aegis_dma_word_index(void){
+	return AEGIS_READ(AEGIS_BASE,AEGIS_REGISTER_DMA_WORD_INDEX);
+}
+
+unsigned int aegis_dma_lost_count(void){
+	return AEGIS_READ(AEGIS_BASE,AEGIS_REGISTER_DMA_LOST_COUNT);
 }
 
 void aegis_set_sample_divider(unsigned int cycles){
