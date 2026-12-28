@@ -113,6 +113,41 @@ class RecordWindow(tk.Toplevel): #Cua so hien 1 lan ghi mau tho bang DMA: dang s
             writer = csv.writer(csv_file)
             writer.writerow(["time_milliseconds", "voltage_millivolts"])
             writer.writerows(zip(self.times.round(4), self.samples))
+class StreamWindow(tk.Toplevel): #Cua so cap nhat lien tuc khi ghi bang 2 vung nho luan phien
+    def __init__(self, parent, channel, period_nanoseconds, block_samples):
+        super().__init__(parent)
+        self.title(f"AEGIS Stream - channel {channel}")
+        self.period_seconds = period_nanoseconds / 1e9 #Khoang cach giua 2 mau, giay
+        self.block_samples = block_samples #So mau trong 1 nua vung nho
+        self.first_crossing = None #(So lan, vi tri) cua lan di len dau tien, de tinh tan so trung binh
+        self.previous_crossing = None #(So lan, vi tri) cua nua truoc, de tinh tan so tuc thoi
+        self.values = {} #Nhan hien gia tri
+        for row, name in enumerate(["Frequency now (Hz)", "Average frequency (Hz)", "Peak to peak (mV)", "Mean (mV)", "Samples recorded", "Processor busy (%)", "Overruns", "Samples lost"]):
+            ttk.Label(self, text=name, font=("Segoe UI", 14)).grid(row=row, column=0, sticky=tk.W, padx=12, pady=4)
+            self.values[name] = ttk.Label(self, text="-", width=12, anchor=tk.E, font=("Segoe UI", 18, "bold"))
+            self.values[name].grid(row=row, column=1, sticky=tk.E, padx=12, pady=4)
+
+    def calculate_frequency(self, first, last): #Tan so = so chu ky chia cho thoi gian giua 2 lan di len
+        return (last[0] - first[0]) / ((last[1] - first[1]) * self.period_seconds)
+
+    def add_block(self, index, minimum, maximum, mean, crossing_count, crossing_position, busy_microseconds): #Cap nhat theo 1 dong BLOCK
+        crossing = (crossing_count, crossing_position)
+        if crossing_count > 0:
+            if self.first_crossing is None:
+                self.first_crossing = crossing
+            elif crossing_count > self.previous_crossing[0]:
+                self.values["Frequency now (Hz)"].config(text=f"{self.calculate_frequency(self.previous_crossing, crossing):.1f}")
+                self.values["Average frequency (Hz)"].config(text=f"{self.calculate_frequency(self.first_crossing, crossing):.2f}")
+            self.previous_crossing = crossing
+        self.values["Peak to peak (mV)"].config(text=str(maximum - minimum))
+        self.values["Mean (mV)"].config(text=str(mean))
+        self.values["Samples recorded"].config(text=str((index + 1) * self.block_samples))
+        self.values["Processor busy (%)"].config(text=f"{busy_microseconds / 10000 / (self.block_samples * self.period_seconds):.1f}")
+
+    def finish(self, block_count, overrun_count, lost_count): #Cap nhat theo dong STREAM_END
+        self.values["Samples recorded"].config(text=str(block_count * self.block_samples))
+        self.values["Overruns"].config(text=str(overrun_count))
+        self.values["Samples lost"].config(text=str(lost_count))
 class MonitorApplication(tk.Tk): #Cua so chinh
     def __init__(self, terminal_path):
         super().__init__()
@@ -125,6 +160,7 @@ class MonitorApplication(tk.Tk): #Cua so chinh
         self.sample_count = 0 #So dong SAMPLE cua khoi CAPTURE dang nhan
         self.record_header = None #Cac truong cua dong RECORD dang nhan
         self.record_samples = [] #Mau tho cua khoi RECORD dang nhan, mV
+        self.stream_window = None #Cua so cua lan STREAM gan nhat
         self.times = deque(maxlen=MAXIMUM_POINTS) #Thoi gian, giay
         self.setpoints = deque(maxlen=MAXIMUM_POINTS) #Diem dat, mV
         self.measured = deque(maxlen=MAXIMUM_POINTS) #Gia tri do, mV
@@ -162,6 +198,7 @@ class MonitorApplication(tk.Tk): #Cua so chinh
         self.capture_entry = self.add_command_row(command_frame, "Capture step to (mV)", ["2000"], "CAPTURE")
         self.record_entry = self.add_command_row(command_frame, "Record channel by DMA", ["1"], "RECORD")
         self.benchmark_entry = self.add_command_row(command_frame, "Compare CPU, FIFO, DMA", ["500"], "BENCHMARK")
+        self.stream_entries = self.add_command_row(command_frame, "Stream (channel, seconds)", ["1", "10"], "STREAM")
         self.log_button = ttk.Button(panel, text="Start CSV logging", command=self.toggle_logging)
         self.log_button.pack(fill=tk.X, pady=4)
         message_frame = ttk.LabelFrame(panel, text="Messages", padding=6)
@@ -309,6 +346,22 @@ class MonitorApplication(tk.Tk): #Cua so chinh
                 pass
         elif fields[0] == "RECORD_END":
             self.finish_record()
+        elif fields[0] == "STREAM" and len(fields) == 5: #STREAM,<timestamp>,<channel>,<sample_period>,<block_samples>
+            try:
+                self.stream_window = StreamWindow(self, *[int(value) for value in fields[2:5]])
+            except ValueError: #Dong bi loi, bo qua lan ghi nay
+                self.stream_window = None
+            self.add_message(line)
+        elif fields[0] in ("BLOCK", "STREAM_END"): #Ket qua 1 nua vung nho, hoac tong ket
+            try:
+                if self.stream_window is not None and len(fields) == 8:
+                    self.stream_window.add_block(*[int(value) for value in fields[1:8]])
+                elif self.stream_window is not None and len(fields) == 4:
+                    self.stream_window.finish(*[int(value) for value in fields[1:4]])
+            except (ValueError, tk.TclError): #Dong bi loi hoac cua so da dong
+                pass
+            if fields[0] == "STREAM_END":
+                self.add_message(line)
         elif line:
             self.add_message(line) #INFO, OK, ERROR, FAULT va cac dong khac
     
