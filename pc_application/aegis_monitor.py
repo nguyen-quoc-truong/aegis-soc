@@ -161,6 +161,7 @@ class MonitorApplication(tk.Tk): #Cua so chinh
         self.rate_entry = self.add_command_row(command_frame, "Telemetry rate (per second)", ["20"], "RATE")
         self.capture_entry = self.add_command_row(command_frame, "Capture step to (mV)", ["2000"], "CAPTURE")
         self.record_entry = self.add_command_row(command_frame, "Record channel by DMA", ["1"], "RECORD")
+        self.benchmark_entry = self.add_command_row(command_frame, "Compare CPU, FIFO, DMA", ["500"], "BENCHMARK")
         self.log_button = ttk.Button(panel, text="Start CSV logging", command=self.toggle_logging)
         self.log_button.pack(fill=tk.X, pady=4)
         message_frame = ttk.LabelFrame(panel, text="Messages", padding=6)
@@ -169,16 +170,16 @@ class MonitorApplication(tk.Tk): #Cua so chinh
         self.message_list.pack(fill=tk.BOTH, expand=True)
 
     def add_command_row(self, parent, label, defaults, command): #Tao 1 dong: nhan, o nhap so, nut gui lenh
-        ttk.Label(parent, text=label).pack(anchor=tk.W, pady=(6, 0))
         row = ttk.Frame(parent)
-        row.pack(fill=tk.X)
+        row.pack(fill=tk.X, pady=(4, 0))
+        ttk.Label(row, text=label, width=24).pack(side=tk.LEFT) #Nhan nam cung hang voi o nhap de con cho cho khung Messages
         entries = []
         for value in defaults:
-            entry = ttk.Entry(row, width=8)
+            entry = ttk.Entry(row, width=6)
             entry.insert(0, value)
             entry.pack(side=tk.LEFT, padx=(0, 4))
             entries.append(entry)
-        ttk.Button(row, text="Send", command=lambda: self.send_with_arguments(command, entries)).pack(side=tk.RIGHT)
+        ttk.Button(row, text="Send", width=6, command=lambda: self.send_with_arguments(command, entries)).pack(side=tk.RIGHT)
         return entries
 
     def build_plot(self): #Tao do thi ben phai: dien ap o tren, duty o duoi
