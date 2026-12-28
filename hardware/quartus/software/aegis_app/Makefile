@@ -151,6 +151,7 @@ C_SRCS += aegis_oled.c
 C_SRCS += aegis_user_interface.c
 C_SRCS += aegis_fault.c
 C_SRCS += aegis_recorder.c
+C_SRCS += aegis_benchmark.c
 CXX_SRCS :=
 ASM_SRCS :=
 

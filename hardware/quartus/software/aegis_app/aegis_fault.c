@@ -20,11 +20,15 @@ static void fault_interrupt(void *context){ //Ham xu ly ngat IRQ 0, uu tien cao 
 	}
 }
 
+void fault_attach_interrupt(void){
+	alt_ic_isr_register(DATA_ACQUISITION_CONTROLLER_IRQ_INTERRUPT_CONTROLLER_ID,DATA_ACQUISITION_CONTROLLER_IRQ,fault_interrupt,0,0); //Dang ky ham xu ly ngat truoc
+	aegis_enable_interrupts(AEGIS_INTERRUPT_FAULT); //Roi moi cho phep IP gui ngat
+}
+
 void fault_initialize(void){
 	aegis_set_thresholds(FAULT_DEFAULT_THRESHOLD_HIGH,FAULT_DEFAULT_THRESHOLD_LOW); //Fail-safe hoat dong ngay tu khi khoi dong
 	aegis_clear_interrupts(AEGIS_INTERRUPT_FAULT); //Xoa co ngat con sot
-	alt_ic_isr_register(DATA_ACQUISITION_CONTROLLER_IRQ_INTERRUPT_CONTROLLER_ID,DATA_ACQUISITION_CONTROLLER_IRQ,fault_interrupt,0,0); //Dang ky ham xu ly ngat truoc
-	aegis_enable_interrupts(AEGIS_INTERRUPT_FAULT); //Roi moi cho phep IP gui ngat
+	fault_attach_interrupt(); //Dang ky ngat IRQ 0
 }
 
 unsigned int fault_get_count(void){

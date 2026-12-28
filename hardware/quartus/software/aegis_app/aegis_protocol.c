@@ -7,6 +7,7 @@
 #include "aegis_control.h" //Vong dieu khien PI
 #include "aegis_board_test.h" //print_decimal
 #include "aegis_recorder.h" //Ghi mau tho bang DMA
+#include "aegis_benchmark.h" //So sanh CPU, FIFO va DMA
 #include "aegis_protocol.h" //Khai bao cua module nay
 
 #define PROTOCOL_FIELD_COUNT 4 //Ten lenh va toi da 3 tham so
@@ -194,6 +195,27 @@ static void run_record(unsigned int channel){ //Ghi 8000 mau tho cua 1 kenh bang
 	}
 	alt_putstr("RECORD_END\n");
 }
+static void send_benchmark(unsigned int divider){ //Do 3 cach lay mau, moi cach tra ve 1 dong BENCHMARK
+	static const char *const method_names[BENCHMARK_METHOD_COUNT] = {"CPU","FIFO","DMA"}; //Thu tu giong aegis_benchmark.h
+	benchmark_result results[BENCHMARK_METHOD_COUNT]; //Do xong het roi moi in, de viec in khong lam CPU ban
+	unsigned int index; //Bien chay
+	benchmark_run(divider,results);
+	for(index = 0; index<BENCHMARK_METHOD_COUNT; index++){
+		alt_putstr("BENCHMARK,");
+		alt_putstr(method_names[index]); //Cach lay mau
+		alt_putchar(',');
+		print_decimal(divider); //Chu ky lay mau, chu ky clock
+		alt_putchar(',');
+		print_decimal(results[index].expected_count); //So mau ADC da do
+		alt_putchar(',');
+		print_decimal(results[index].received_count); //So mau vao toi bo nho
+		alt_putchar(',');
+		print_decimal(results[index].load); //Tai CPU, phan nghin
+		alt_putchar(',');
+		print_decimal(results[index].missed_control_count); //So nhip dieu khien bi lo
+		alt_putchar('\n');
+	}
+}
 static void execute_line(void){ //Tach cac truong trong bo dem line va thuc hien lenh
 	char *fields[PROTOCOL_FIELD_COUNT]; //Con tro toi dau moi truong
 	unsigned int numbers[PROTOCOL_FIELD_COUNT]; //Gia tri so cua cac tham so, numbers[1] la tham so dau tien
@@ -325,6 +347,20 @@ static void execute_line(void){ //Tach cac truong trong bo dem line va thuc hien
 		}
 		else{
 			run_record(numbers[1]); //Tra loi bang khoi RECORD
+		}
+	}
+	else if(strcmp(fields[0],"BENCHMARK")==0){ //BENCHMARK,<sample_divider>
+		if(field_count!=2){
+			send_error("BAD_ARGUMENT",fields[0]);
+		}
+		else if(numbers[1]<BENCHMARK_DIVIDER_MINIMUM || numbers[1]>BENCHMARK_DIVIDER_MAXIMUM){
+			send_error("OUT_OF_RANGE",fields[0]);
+		}
+		else if(control_is_running()){ //Phep do lam tre vong dieu khien nen chi cho do khi dang dung
+			send_error("NOT_ALLOWED",fields[0]);
+		}
+		else{
+			send_benchmark(numbers[1]); //Tra loi bang 3 dong BENCHMARK
 		}
 	}
 	else{ //Lenh khong co trong giao thuc
