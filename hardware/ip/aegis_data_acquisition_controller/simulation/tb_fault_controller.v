@@ -137,6 +137,7 @@ module tb_fault_controller();
         check("TC4 high threshold: fault high", fault_high, 1);
         check("TC4 high threshold: fault time", fault_time, 1234);
         check("TC4 high threshold: fault value", fault_value, 3500);
+        @(negedge clock); //Doi them 1 chu ky de bo dem kip tang
         check("TC4 high threshold: one fault event", fault_event_count, 1);
         //TC5: loi thu hai khi dang loi, chi bat them bit nguon, thoi diem va gia tri phai giu nguyen cua lan dau, khong co xung su kien moi
         timestamp = 32'd5678;
