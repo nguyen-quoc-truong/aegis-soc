@@ -3,7 +3,7 @@
 | Item | Value |
 |---|---|
 | IP name | `aegis_data_acquisition_controller` |
-| Document version | 1.1 |
+| Document version | 1.2 |
 | Status | Frozen (changes require group approval through a pull request) |
 | Target | DE10-Standard board (Cyclone V 5CSXFC6D6F31C6), Nios II processor |
 | Clock | 50 MHz, single clock domain |
@@ -13,7 +13,8 @@
 | Version | Date | Author | Changes |
 |---|---|---|---|
 | 1.0 | 2026-11-15 | AEGIS group | Initial frozen register map |
-| 1.1 | 2026-11-16 | AEGIS group | SCK frequency changed to 12.5 MHz so one frame fits in the minimum sample period |
+| 1.1 | 2026-11-16 | AEGIS group | SCK frequency changed to 12.5 MHz so one
+| 1.2 | 2026-12-28 | AEGIS group | DMA master, DMA registers and two-channel scanning (section 9) | frame fits in the minimum sample period |
 ---
 
 ## 1. Overview
@@ -109,7 +110,8 @@ where `offset` is the **word** offset. Byte address = `BASE + 4 × offset`.
 | 0x15 | 0x54 | PWM_DUTY_2 | Read/Write | 0x0000_0000 | PWM channel 2 duty |
 | 0x16 | 0x58 | PWM_PERIOD_3 | Read/Write | 0x0000_0000 | PWM channel 3 period |
 | 0x17 | 0x5C | PWM_DUTY_3 | Read/Write | 0x0000_0000 | PWM channel 3 duty |
-| 0x18 to 0x1F | 0x60 to 0x7C | — | Reserved | 0x0000_0000 | Reserved |
+| 0x18 to 0x1C | 0x60 to 0x70 | DMA registers | See section 9.2 | 0x0000_0000 | DMA control and status |
+| 0x1D to 0x1F | 0x74 to 0x7C | — | Reserved | 0x0000_0000 | Reserved |
 
 ---
 
@@ -130,7 +132,8 @@ where `offset` is the **word** offset. Byte address = `BASE + 4 × offset`.
 
 | Bits | Name | Access | Reset | Description |
 |---|---|---|---|---|
-| 31:7 | — | Reserved | 0 | Reserved |
+| 31:11 | — | Reserved | 0 | Reserved |
+| 10:7 | SECOND_CHANNEL, SCAN_ENABLE | Read/Write | 0 | See section 9.3 |
 | 6:4 | AVERAGE_EXPONENT | Read/Write | 4 | Average 2^AVERAGE_EXPONENT samples (1 to 128). 0 means no averaging |
 | 3 | — | Reserved | 0 | Reserved |
 | 2:0 | CHANNEL | Read/Write | 0 | ADC input channel (0 to 7) |
@@ -148,7 +151,7 @@ where `offset` is the **word** offset. Byte address = `BASE + 4 × offset`.
 | 15:0 | DIVIDER | Read/Write | 500 | Clock cycles between two conversion starts |
 
 - Sample rate = 50 MHz / DIVIDER. The reset value 500 gives 100,000 samples per second.
-- Minimum DIVIDER = 300 (one conversion frame takes about 6 microseconds). Smaller values are treated as 300.
+- Minimum DIVIDER = 300 (6 microseconds). One conversion frame takes about 2.8 microseconds. Smaller values are treated as 300.Smaller values are treated as 300.
 
 ### 5.4 STATUS (0x03)
 
@@ -230,7 +233,8 @@ where `offset` is the **word** offset. Byte address = `BASE + 4 × offset`.
 
 | Bits | Name | Access | Reset | Description |
 |---|---|---|---|---|
-| 31:3 | — | Reserved | 0 | Reserved |
+| 31:5 | — | Reserved | 0 | Reserved |
+| 4:3 | DMA_FULL, DMA_HALF | Read/Write | 0 | See section 9.3 |
 | 2 | FAULT | Read/Write | 0 | Enable the fault interrupt |
 | 1 | FIFO_HALF_FULL | Read/Write | 0 | Enable the FIFO half-full interrupt |
 | 0 | NEW_AVERAGE | Read/Write | 0 | Enable the new-average interrupt |
@@ -239,7 +243,8 @@ where `offset` is the **word** offset. Byte address = `BASE + 4 × offset`.
 
 | Bits | Name | Access | Reset | Description |
 |---|---|---|---|---|
-| 31:3 | — | Reserved | 0 | Reserved |
+| 31:5 | — | Reserved | 0 | Reserved |
+| 4:3 | DMA_FULL, DMA_HALF | Write-one-to-clear | 0 | See section 9.3 |
 | 2 | FAULT | Write-one-to-clear | 0 | Set on the rising edge of STATUS.FAULT |
 | 1 | FIFO_HALF_FULL | Write-one-to-clear | 0 | Set when the FIFO count reaches 128 |
 | 0 | NEW_AVERAGE | Write-one-to-clear | 0 | Set when a new ADC_AVERAGE value is produced |
@@ -353,3 +358,56 @@ void aegis_initialize(void){
 ```
 
 > `AEGIS_DATA_ACQUISITION_CONTROLLER_0_BASE` depends on the component instance name in Platform Designer. Check `system.h`.
+
+---
+
+## 9. DMA and Two-channel Scanning (Version 1.2)
+
+### 9.1 Avalon Memory-Mapped Master
+
+The IP has a write-only 32-bit Avalon master, `dma_master`. It copies every raw sample into memory without the processor.
+
+| Signal | Direction | Width | Description |
+|---|---|---|---|
+| `address` | Output | 32 | Byte address of the word being written |
+| `write_n` | Output | 1 | Write request, active low |
+| `writedata` | Output | 32 | Two packed samples |
+| `waitrequest` | Input | 1 | 1: the bus is busy; address and data are held |
+
+Each word holds two samples, the older one in the low half:
+
+| Bits | 31 | 30:28 | 27:16 | 15 | 14:12 | 11:0 |
+|---|---|---|---|---|---|---|
+| Content | 0 | Channel (newer) | Value (newer) | 0 | Channel (older) | Value (older) |
+
+### 9.2 DMA Registers
+
+| Word offset | Byte offset | Name | Access | Reset value | Description |
+|---|---|---|---|---|---|
+| 0x18 | 0x60 | DMA_CONTROL | Read/Write | 0x0000_0000 | Bit 0 ENABLE. Writing 0 stops the DMA and returns DMA_WORD_INDEX to 0 |
+| 0x19 | 0x64 | DMA_BASE_ADDRESS | Read/Write | 0x0000_0000 | Byte address of the buffer, aligned to 4 bytes |
+| 0x1A | 0x68 | DMA_LENGTH | Read/Write | 0x0000_0000 | Bits 15:0, buffer length in 32-bit words, must be even. 0 disables writing |
+| 0x1B | 0x6C | DMA_WORD_INDEX | Read-only | 0x0000_0000 | Bits 15:0, index of the next word to be written |
+| 0x1C | 0x70 | DMA_LOST_COUNT | Read-only | 0x0000_0000 | Samples dropped since reset because the bus stayed busy |
+
+The buffer is circular: after the last word the DMA continues at word 0. Set the base address and length before ENABLE.
+
+### 9.3 New Bits in Existing Registers
+
+| Register | Bits | Name | Reset | Description |
+|---|---|---|---|---|
+| ADC_CONFIG | 10:8 | SECOND_CHANNEL | 0 | Second channel when scanning |
+| ADC_CONFIG | 7 | SCAN_ENABLE | 0 | 1: alternate between CHANNEL and SECOND_CHANNEL on every conversion |
+| INTERRUPT_ENABLE, INTERRUPT_STATUS | 4 | DMA_FULL | 0 | The second half of the buffer has been written |
+| INTERRUPT_ENABLE, INTERRUPT_STATUS | 3 | DMA_HALF | 0 | The first half of the buffer has been written |
+
+- While scanning, each channel is sampled at half the sample rate.
+- Only samples of CHANNEL enter the averager, so the control loop and the fail-safe are not affected by SECOND_CHANNEL.
+
+### 9.4 Recording Sequence
+
+1. Write `DMA_BASE_ADDRESS` and `DMA_LENGTH`.
+2. Write `INTERRUPT_STATUS = 0x18` to clear the old DMA flags.
+3. Write `DMA_CONTROL = 1`.
+4. Wait for `INTERRUPT_STATUS.DMA_FULL`.
+5. Write `DMA_CONTROL = 0`, then read the samples from memory and check `DMA_LOST_COUNT`.

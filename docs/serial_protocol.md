@@ -1,6 +1,6 @@
 # AEGIS Serial Protocol
 
-Version 1.2 – 2026-12-07
+Version 1.3 – 2026-12-28
 
 Text protocol between the Nios II firmware and the PC monitoring application over the JTAG UART. On the PC side the application exchanges data with the board through `nios2-terminal`.
 
@@ -81,6 +81,7 @@ ERROR,<error_code>,<command>
 | `OUT_OF_RANGE` | Argument outside the allowed range |
 | `LINE_TOO_LONG` | Line longer than 64 characters (command field is empty) |
 | `NOT_ALLOWED` | Command not allowed in the current state (for example `RUN` while in `FAULT`) |
+| `TIMEOUT` | The DMA did not finish the recording within 200 ms |
 
 ### 2.5 CAPTURE
 
@@ -103,6 +104,46 @@ CAPTURE_END
 
 The control loop keeps running during the capture; TELEMETRY pauses until `CAPTURE_END`.
 
+### 2.6 RECORD
+
+Reply to the `RECORD` command: 8000 consecutive raw samples of one ADC channel, written to memory by the DMA of the IP.
+
+```
+RECORD,<timestamp>,<channel>,<sample_period>,<count>,<lost>
+RAW,<index>,<samples>
+...
+RECORD_END
+```
+
+| Field | Meaning |
+|---|---|
+| timestamp | Start of the recording in milliseconds since reset |
+| channel | ADC channel, 0 to 7 |
+| sample_period | Time between two samples of this channel in nanoseconds (12000) |
+| count | Number of samples (8000, a window of 96 ms) |
+| lost | Samples dropped by the DMA during the recording |
+| index | Number of the first sample in the line |
+| samples | 16 samples, each written as 3 hexadecimal digits, in millivolts |
+
+Channel 0 is still sampled during the recording, so the control loop keeps running. TELEMETRY pauses until `RECORD_END`.
+
+### 2.7 BENCHMARK
+
+Reply to the `BENCHMARK` command: the same ADC stream is stored in three ways for at least 50 ms each, one line per method.
+
+```
+BENCHMARK,<method>,<sample_divider>,<expected>,<received>,<load>,<missed>
+```
+
+| Field | Meaning |
+|---|---|
+| method | `CPU` (one interrupt per sample), `FIFO` (one interrupt per 128 samples) or `DMA` |
+| sample_divider | Clock cycles between two samples (500 gives 100,000 samples per second) |
+| expected | Samples converted by the ADC, calculated from the elapsed time (accuracy 1 sample) |
+| received | Samples stored in memory |
+| load | Processor time used for sampling, per mille, compared with a run without sampling |
+| missed | Periods of the 1 ms control interrupt that were missed |
+
 ## 3. Commands from the PC
 
 | Command | Arguments | Range | Effect |
@@ -116,6 +157,8 @@ The control loop keeps running during the capture; TELEMETRY pauses until `CAPTU
 | `RATE,<rate>` | messages per second | 1 to 50 | Change the TELEMETRY rate |
 | `STATUS` | none | | Send one TELEMETRY line immediately |
 | `CAPTURE,<setpoint>` | millivolts | 300 to 3000; only in RUN | Apply a setpoint step and reply with a CAPTURE block |
+| `RECORD,<channel>` | ADC channel | 0 to 7 | Record 8000 raw samples by DMA and reply with a RECORD block |
+| `BENCHMARK,<sample_divider>` | clock cycles | 300 to 5000; not in RUN | Compare CPU, FIFO and DMA sampling and reply with three BENCHMARK lines |
 Default thresholds after reset: high 3200 mV, low disabled. The `THRESHOLD` command overrides them.
 
 ## 4. States
@@ -181,3 +224,4 @@ Default thresholds after reset: high 3200 mV, low disabled. The `THRESHOLD` comm
 | 1.0 | 2026-12-07 | First version |
 | 1.1 | 2026-12-07 | Default thresholds documented (high 3200 mV, low disabled) |
 | 1.2 | 2026-12-07 | CAPTURE command for high-resolution step capture from the IP FIFO |
+| 1.3 | 2026-12-28 | RECORD and BENCHMARK commands, TIMEOUT error code |

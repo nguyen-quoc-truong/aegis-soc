@@ -8,7 +8,7 @@ Course project for **System-on-Chip Practice**, Faculty of Electronics and Telec
 | Project name | AEGIS (Acquisition Engine with Guarded Intelligent Switching) |
 | Instructor | Nguyen Nhu Hoang |
 | Semester | Semester 1, 2026 |
-| Group | 5 |
+| Group | 11 |
 | Board | Terasic DE10-Standard (Cyclone V 5CSXFC6D6F31C6) |
 | Tools | Quartus Prime Lite 18.1, Platform Designer, ModelSim, Nios II Software Build Tools for Eclipse |
 
@@ -20,7 +20,7 @@ The project builds a small SoC on the DE10-Standard board that measures an analo
 
 | Course requirement | Approach in this project |
 |---|---|
-| Hardware design (custom IP) | `aegis_data_acquisition_controller`: Avalon Memory-Mapped IP with an SPI controller for the on-board LTC2308 ADC, averager, FIFO, PWM generator, threshold comparator with fail-safe, fault logger |
+| Hardware design (custom IP) | `aegis_data_acquisition_controller`: Avalon Memory-Mapped IP with an SPI controller for the on-board LTC2308 ADC, averager, FIFO, DMA master, PWM generator, threshold comparator with fail-safe, fault logger |
 | System integration (existing IP) | Nios II processor, on-chip memory, JTAG UART, interval timer, parallel input/output, system ID, Avalon I2C master |
 | Firmware | Drivers for the custom IP, proportional-integral control loop, interrupt handling, OLED display over I2C |
 | Application | On-board display (OLED, seven-segment displays, LEDs) and a Python desktop application for monitoring and setpoint control |
@@ -49,12 +49,12 @@ The loopback uses an RC low-pass filter (10 kOhm, 1 uF) from GPIO_0 to ADC input
 | Phase | Content | Status |
 |---|---|---|
 | 1 | Project setup, base Nios II system | Done (version 0.1.0) |
-| 2 | Custom IP register-transfer level design and ModelSim simulation (123 checks) | Done |
-| 3 | IP packaging, Platform Designer integration, I2C master, timing constraints | Done, board test pending |
-| 4 | Firmware: drivers, control loop, interrupts, fail-safe, OLED | In progress |
-| 5 | Board validation and closed-loop measurements | Not started |
-| 6 | Desktop application | Not started |
-| 7 | Report and demonstration | Not started |
+| 2 | Custom IP register-transfer level design and ModelSim simulation (160 checks) | Done |
+| 3 | IP packaging, Platform Designer integration, I2C master, timing constraints | Done |
+| 4 | Firmware: drivers, control loop, interrupts, fail-safe, OLED | Done |
+| 5 | Board validation and closed-loop measurements | Done for version 1.0.0; DMA measurements pending |
+| 6 | Desktop application | Done |
+| 7 | Report and demonstration | In progress |
 
 ## 5. Repository Structure
 

@@ -6,6 +6,23 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Added
 
+- `sample_dma_writer`: Avalon master that packs two raw samples into one 32-bit word and writes them to a circular buffer, with half and full events and a lost-sample counter; self-checking testbench (25 checks)
+- Two-channel scanning in `aegis_data_acquisition_controller`: channel 0 feeds the control loop while a second channel measures an external source; `tb_aegis_dma` checks DMA and scanning on the complete IP (12 checks)
+- `sample_memory`: 32 KB on-chip memory for the DMA buffer
+- `RECORD` command (`aegis_recorder`): 8000 consecutive raw samples of one channel recorded by the DMA
+- `BENCHMARK` command (`aegis_benchmark`): lost samples, processor load and missed control periods for CPU, FIFO and DMA sampling
+- `aegis_monitor.py`: window with the waveform and spectrum of a recording, CSV export of the samples, buttons for `RECORD` and `BENCHMARK`
+
+### Changed
+
+- Register map version 1.2 and serial protocol version 1.3
+- INTERRUPT_ENABLE and INTERRUPT_STATUS widened to 5 bits; the fault interrupt clears only its own flag
+- `aegis_monitor.py`: every command fits on one row, which leaves more space for the messages
+
+## [1.0.0] - 2026-12-22
+
+### Added
+
 - Signal Tap configuration `aegis_signal_tap.stp`: LTC2308 pins (CONVST, SCLK, SDI, SDO) and PWM channel 0 sampled at 50 MHz, 4096 samples, trigger on the rising edge of CONVST
 - Lab procedure `docs/lab_procedure.md` for the first board session: wiring, FPGA programming, firmware download, board test, Signal Tap capture, serial protocol test, result tables and troubleshooting
 - `aegis_oled` driver for the 0.96 inch SSD1306/SSD1315 OLED over the Avalon I2C master (address detection 0x3C/0x3D, 100 kHz, 5x7 font from space to Z, text and right-aligned numbers)
