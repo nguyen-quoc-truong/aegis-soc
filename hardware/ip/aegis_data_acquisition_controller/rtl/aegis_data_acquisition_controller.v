@@ -49,6 +49,9 @@ module aegis_data_acquisition_controller( //IP thu thap du lieu va dieu khien, g
 
     reg [2:0] adc_channel; //ADC_CONFIG bit 2:0: kenh ADC
     reg [2:0] average_exponent; //ADC_CONFIG bit 6:4: lay trung binh 2^N mau
+    reg scan_enable; //ADC_CONFIG bit 7: doc luan phien 2 kenh
+    reg [2:0] second_channel; //ADC_CONFIG bit 10:8: kenh thu hai khi doc luan phien
+    reg scan_select; //Bang 0: luot nay do kenh thu nhat, bang 1: do kenh thu hai
     reg [15:0] sample_divider; //SAMPLE_DIVIDER: so chu ky giua 2 lan lay mau
     reg [11:0] threshold_high; //THRESHOLD_HIGH
     reg [11:0] threshold_low; //THRESHOLD_LOW
@@ -106,6 +109,8 @@ module aegis_data_acquisition_controller( //IP thu thap du lieu va dieu khien, g
 
     wire [15:0] effective_sample_divider = (sample_divider < MINIMUM_SAMPLE_DIVIDER) ? MINIMUM_SAMPLE_DIVIDER : sample_divider; //Gia tri nho hon 300 thi dung 300
     wire force_off = fault && failsafe_enable; //Cat ca 4 kenh PWM khi co loi va bat fail-safe
+    wire [2:0] requested_channel = (scan_enable && scan_select) ? second_channel : adc_channel; //Kenh se do o luot nay
+    wire average_sample_valid = spi_done && (~scan_enable || (spi_channel == adc_channel)); //Chi kenh thu nhat duoc vao bo trung binh
 
     wire [4:0] interrupt_set_mask = {dma_full_event, dma_half_event, fault_event, (fifo_half_full && !fifo_half_full_previous), average_valid}; //Bit 4 DMA xong nua sau, bit 3 DMA xong nua dau, bit 2 loi, bit 1 FIFO vua dat mot nua, bit 0 co trung binh moi
     wire [4:0] interrupt_clear_mask = (write_strobe && (iAddress == ADDRESS_INTERRUPT_STATUS)) ? iWriteData[4:0] : 5'd0; //Ghi 1 vao bit nao thi xoa co do
@@ -123,6 +128,8 @@ module aegis_data_acquisition_controller( //IP thu thap du lieu va dieu khien, g
             averager_clear_pulse <= 1'b0; //Khong co xung xoa bo trung binh
             adc_channel <= 3'd0; //Mac dinh kenh 0
             average_exponent <= 3'd4; //Mac dinh trung binh 16 mau (ADC_CONFIG = 0x40)
+            scan_enable <= 1'b0; //Mac dinh chi do 1 kenh
+            second_channel <= 3'd0; //Chua chon kenh thu hai
             sample_divider <= 16'd500; //Mac dinh 100 000 mau moi giay
             threshold_high <= 12'hFFF; //Mac dinh khong bao gio vuot nguong tren
             threshold_low <= 12'd0; //Mac dinh tat nguong duoi
@@ -155,6 +162,8 @@ module aegis_data_acquisition_controller( //IP thu thap du lieu va dieu khien, g
                     begin
                         adc_channel <= iWriteData[2:0]; //Bit 2:0 la kenh
                         average_exponent <= iWriteData[6:4]; //Bit 6:4 la so mu, bit 3 bo trong
+                        scan_enable <= iWriteData[7]; //Bit 7 bat doc luan phien
+                        second_channel <= iWriteData[10:8]; //Bit 10:8 la kenh thu hai
                     end
                     ADDRESS_SAMPLE_DIVIDER: //Dia chi 0x02
                     begin
@@ -210,6 +219,7 @@ module aegis_data_acquisition_controller( //IP thu thap du lieu va dieu khien, g
             timestamp <= 32'd0; //Bo dem thoi gian ve 0
             sample_timer <= 16'd0; //Bo dem chu ky lay mau ve 0
             sample_start <= 1'b0; //Khong co lenh lay mau
+            scan_select <= 1'b0; //Bat dau tu kenh thu nhat
             adc_raw_sample <= 12'd0; //Chua co mau tho
             adc_raw_channel <= 3'd0; //Kenh mau tho ve 0
             new_raw_sample <= 1'b0; //Chua co mau tho moi
@@ -222,7 +232,14 @@ module aegis_data_acquisition_controller( //IP thu thap du lieu va dieu khien, g
         else //Hoat dong binh thuong
         begin
             timestamp <= timestamp + 32'd1; //Tang moi chu ky clock (20 ns)
-
+            if (~scan_enable) //Khong doc luan phien
+            begin
+                scan_select <= 1'b0; //Luon do kenh thu nhat
+            end
+            else if (sample_start) //Vua bat dau mot lan do
+            begin
+                scan_select <= ~scan_select; //Lan sau doi sang kenh kia
+            end
             if (~adc_enable) //Tat lay mau: bo dinh thoi dung o 0
             begin
                 sample_timer <= 16'd0; //Giu bo dem o 0
@@ -268,7 +285,7 @@ module aegis_data_acquisition_controller( //IP thu thap du lieu va dieu khien, g
         .iClock (iClock), //Clock chung
         .iReset_n (iReset_n), //Reset chung
         .iStart (sample_start), //Bat dau chuyen doi theo bo dinh thoi lay mau
-        .iChannel (adc_channel), //Kenh tu thanh ghi ADC_CONFIG
+        .iChannel (requested_channel), //Kenh cua luot nay
         .iADC_SDO (iADC_SDO), //Noi thang ra chan SDO cua LTC2308
         .oADC_CONVST (oADC_CONVST), //Noi thang ra chan CONVST
         .oADC_SCK (oADC_SCK), //Noi thang ra chan SCK
@@ -284,7 +301,7 @@ module aegis_data_acquisition_controller( //IP thu thap du lieu va dieu khien, g
         .iReset_n (iReset_n), //Reset chung
         .iClear (averager_clear_pulse), //Bat dau lai khi doi cau hinh
         .iExponent (average_exponent), //So mu N tu ADC_CONFIG
-        .iValid (spi_done), //Moi ket qua chuyen doi la mot mau
+        .iValid (average_sample_valid), //Chi nhan mau cua kenh thu nhat
         .iSample (spi_sample), //Gia tri mau
         .oAverage (average_value), //Gia tri trung binh
         .oAverageValid (average_valid) //Xung bao co gia tri trung binh moi
@@ -364,7 +381,7 @@ module aegis_data_acquisition_controller( //IP thu thap du lieu va dieu khien, g
         begin
             case (iAddress) //Chon du lieu theo dia chi
                 ADDRESS_CONTROL: oReadData <= {29'd0, failsafe_enable, pwm_enable, adc_enable}; //Bit 3, 4 tu xoa nen luon doc ra 0
-                ADDRESS_ADC_CONFIG: oReadData <= {25'd0, average_exponent, 1'b0, adc_channel}; //Bit 6:4 so mu, bit 3 bo trong, bit 2:0 kenh
+                ADDRESS_ADC_CONFIG: oReadData <= {21'd0, second_channel, scan_enable, average_exponent, 1'b0, adc_channel}; //Bit 10:8 kenh thu hai, bit 7 doc luan phien, bit 6:4 so mu, bit 2:0 kenh
                 ADDRESS_SAMPLE_DIVIDER: oReadData <= {16'd0, sample_divider}; //16 bit thap
                 ADDRESS_STATUS: oReadData <= {22'd0, fault_software, fault_low, fault_high, fault, fifo_full, fifo_half_full, fifo_empty, new_average, new_raw_sample, spi_busy}; //Bit 9 den bit 0 theo register map
                 ADDRESS_ADC_RAW_SAMPLE: oReadData <= {17'd0, adc_raw_channel, adc_raw_sample}; //Bit 14:12 kenh, bit 11:0 gia tri
