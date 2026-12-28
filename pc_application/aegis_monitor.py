@@ -8,6 +8,7 @@ import tkinter as tk #Thu vien giao dien
 from collections import deque #Bo dem vong cho du lieu do thi
 from tkinter import filedialog, messagebox, ttk #Hop thoai va cac thanh phan giao dien
 
+import numpy #Tinh pho tan so
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk #Nhung do thi Matplotlib vao Tkinter va thanh cong cu phong to, keo do thi
 from matplotlib.figure import Figure #Do thi
 
@@ -74,6 +75,44 @@ class ReplayConnection: #Phat lai file da ghi, dung khi khong co board
         self.running = False
 
 
+class RecordWindow(tk.Toplevel): #Cua so hien 1 lan ghi mau tho bang DMA: dang song va pho tan so
+    def __init__(self, parent, channel, period_nanoseconds, lost_count, samples):
+        super().__init__(parent)
+        self.title(f"AEGIS Record - channel {channel}")
+        self.times = numpy.arange(len(samples)) * period_nanoseconds / 1e6 #Thoi gian, ms
+        self.samples = numpy.array(samples) #Dien ap, mV
+        window = numpy.hanning(len(samples)) #Cua so Hann, giam ro ri pho
+        spectrum = numpy.abs(numpy.fft.rfft((self.samples - self.samples.mean()) * window)) * 2 / window.sum() #Bien do, mV
+        frequencies = numpy.fft.rfftfreq(len(samples), period_nanoseconds / 1e9) #Tan so, Hz
+        peak = spectrum.argmax() #Vi tri dinh cao nhat
+        figure = Figure(figsize=(9, 6), dpi=100)
+        wave_axis = figure.add_subplot(2, 1, 1)
+        wave_axis.plot(self.times, self.samples, linewidth=0.8)
+        wave_axis.set_xlabel("Time (ms)")
+        wave_axis.set_ylabel("Voltage (mV)")
+        wave_axis.set_title(f"{len(samples)} samples written by DMA, {lost_count} lost")
+        wave_axis.grid(True)
+        spectrum_axis = figure.add_subplot(2, 1, 2)
+        spectrum_axis.plot(frequencies / 1000, spectrum, linewidth=0.8)
+        spectrum_axis.set_xlabel("Frequency (kHz)")
+        spectrum_axis.set_ylabel("Amplitude (mV)")
+        spectrum_axis.set_title(f"Highest peak: {frequencies[peak]:.0f} Hz, {spectrum[peak]:.0f} mV")
+        spectrum_axis.grid(True)
+        figure.tight_layout()
+        canvas = FigureCanvasTkAgg(figure, master=self)
+        toolbar = NavigationToolbar2Tk(canvas, self, pack_toolbar=False) #Phong to, keo va luu hinh
+        toolbar.pack(side=tk.BOTTOM, fill=tk.X)
+        ttk.Button(self, text="Save samples to CSV", command=self.save_samples).pack(side=tk.BOTTOM, pady=4)
+        canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
+
+    def save_samples(self): #Luu mau tho ra CSV de dua vao bao cao
+        path = filedialog.asksaveasfilename(parent=self, title="CSV file", defaultextension=".csv", filetypes=[("CSV files", "*.csv")])
+        if not path:
+            return
+        with open(path, "w", newline="") as csv_file:
+            writer = csv.writer(csv_file)
+            writer.writerow(["time_milliseconds", "voltage_millivolts"])
+            writer.writerows(zip(self.times.round(4), self.samples))
 class MonitorApplication(tk.Tk): #Cua so chinh
     def __init__(self, terminal_path):
         super().__init__()
@@ -84,6 +123,8 @@ class MonitorApplication(tk.Tk): #Cua so chinh
         self.log_file = None #File CSV dang ghi
         self.log_writer = None
         self.sample_count = 0 #So dong SAMPLE cua khoi CAPTURE dang nhan
+        self.record_header = None #Cac truong cua dong RECORD dang nhan
+        self.record_samples = [] #Mau tho cua khoi RECORD dang nhan, mV
         self.times = deque(maxlen=MAXIMUM_POINTS) #Thoi gian, giay
         self.setpoints = deque(maxlen=MAXIMUM_POINTS) #Diem dat, mV
         self.measured = deque(maxlen=MAXIMUM_POINTS) #Gia tri do, mV
@@ -119,6 +160,7 @@ class MonitorApplication(tk.Tk): #Cua so chinh
         self.threshold_entries = self.add_command_row(command_frame, "Thresholds (high, low)", ["3200", "0"], "THRESHOLD")
         self.rate_entry = self.add_command_row(command_frame, "Telemetry rate (per second)", ["20"], "RATE")
         self.capture_entry = self.add_command_row(command_frame, "Capture step to (mV)", ["2000"], "CAPTURE")
+        self.record_entry = self.add_command_row(command_frame, "Record channel by DMA", ["1"], "RECORD")
         self.log_button = ttk.Button(panel, text="Start CSV logging", command=self.toggle_logging)
         self.log_button.pack(fill=tk.X, pady=4)
         message_frame = ttk.LabelFrame(panel, text="Messages", padding=6)
@@ -252,9 +294,34 @@ class MonitorApplication(tk.Tk): #Cua so chinh
             self.add_message(line)
         elif fields[0] == "CAPTURE_END":
             self.add_message(f"CAPTURE_END ({self.sample_count} samples, analyze with telemetry_logger.py)")
+        elif fields[0] == "RECORD" and len(fields) == 6: #RECORD,<timestamp>,<channel>,<sample_period>,<count>,<lost>
+            try:
+                self.record_header = [int(value) for value in fields[2:6]]
+            except ValueError: #Dong bi loi, bo qua lan ghi nay
+                self.record_header = None
+            self.record_samples = []
+            self.add_message(line)
+        elif fields[0] == "RAW" and len(fields) == 3: #RAW,<index>,<3 chu so hex cho moi mau>
+            try:
+                self.record_samples += [int(fields[2][position:position + 3], 16) for position in range(0, len(fields[2]), 3)]
+            except ValueError: #Dong bi loi, finish_record se bao thieu mau
+                pass
+        elif fields[0] == "RECORD_END":
+            self.finish_record()
         elif line:
             self.add_message(line) #INFO, OK, ERROR, FAULT va cac dong khac
-
+    
+    def finish_record(self): #Da nhan RECORD_END: kiem tra du mau roi mo cua so
+        if self.record_header is None:
+            return
+        channel, period_nanoseconds, count, lost_count = self.record_header
+        if len(self.record_samples) == count and count > 0:
+            RecordWindow(self, channel, period_nanoseconds, lost_count, self.record_samples)
+            self.add_message(f"RECORD_END ({count} samples, {lost_count} lost)")
+        else:
+            self.add_message(f"RECORD incomplete: {len(self.record_samples)} of {count} samples")
+        self.record_header = None
+        self.record_samples = []
     def refresh(self): #Chay dinh ky: xu ly cac dong moi va ve lai do thi
         processed = 0
         while processed < MAXIMUM_LINES_PER_REFRESH:
