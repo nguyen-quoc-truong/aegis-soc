@@ -8,10 +8,12 @@
 #include "aegis_board_test.h" //print_decimal
 #include "aegis_recorder.h" //Ghi mau tho bang DMA
 #include "aegis_benchmark.h" //So sanh CPU, FIFO va DMA
+#include "aegis_stream.h" //Hai vung nho luan phien
 #include "aegis_protocol.h" //Khai bao cua module nay
 
 #define PROTOCOL_FIELD_COUNT 4 //Ten lenh va toi da 3 tham so
 #define PROTOCOL_RAW_SAMPLES_PER_LINE 16 //So mau tren 1 dong RAW
+#define PROTOCOL_STREAM_SECONDS_MAXIMUM 60 //Thoi gian ghi lien tuc dai nhat
 #define PROTOCOL_NUMBER_DIGITS 7 //So chu so toi da cua 1 tham so
 #define PROTOCOL_CAPTURE_TIMEOUT_MILLISECONDS 200 //Thoi gian cho FIFO day toi da
 #define PROTOCOL_CAPTURE_PERIOD_NANOSECONDS (AEGIS_DEFAULT_SAMPLE_DIVIDER*(1<<AEGIS_DEFAULT_AVERAGE_EXPONENT)*AEGIS_NANOSECONDS_PER_CYCLE) //Moi gia tri trung binh cach nhau 500 x 16 x 20 ns = 160 us
@@ -22,6 +24,7 @@ static int line_too_long = 0; //1 khi dong vuot qua bo dem, bo qua den het dong
 static unsigned int telemetry_rate = PROTOCOL_DEFAULT_RATE; //So dong TELEMETRY moi giay
 static unsigned int last_telemetry_time = 0; //Thoi diem gui TELEMETRY gan nhat, ms
 static int fault_reported = 0; //1 khi da gui dong FAULT cho loi hien tai
+static unsigned int unread_data = 0; //Ky tu nhan duoc trong luc STREAM, cho protocol_poll xu ly
 
 static void print_hexadecimal(unsigned int value){ //In 8 chu so hex viet hoa, alt_printf chi in chu thuong
 	int shift; //Vi tri 4 bit dang in
@@ -216,6 +219,51 @@ static void send_benchmark(unsigned int divider){ //Do 3 cach lay mau, moi cach 
 		alt_putchar('\n');
 	}
 }
+static void run_stream(unsigned int channel,unsigned int seconds){ //Ghi lien tuc bang 2 vung nho luan phien, dung khi het gio hoac co lenh moi
+	unsigned int start = control_get_milliseconds(); //Thoi diem bat dau, ms
+	unsigned int block_count = 0; //So nua vung nho da xu ly
+	stream_block block; //Ket qua cua nua vua xu ly
+	alt_putstr("STREAM,");
+	print_decimal(start);
+	alt_putchar(',');
+	print_decimal(channel); //Kenh ADC
+	alt_putchar(',');
+	print_decimal(STREAM_PERIOD_NANOSECONDS); //Khoang cach giua 2 mau, ns
+	alt_putchar(',');
+	print_decimal(STREAM_BLOCK_SAMPLES); //So mau trong 1 nua
+	alt_putchar('\n');
+	stream_start(channel);
+	while(control_get_milliseconds() - start<seconds*1000 && (unread_data&ALTERA_AVALON_JTAG_UART_DATA_RVALID_MSK)==0){
+		unread_data = IORD_ALTERA_AVALON_JTAG_UART_DATA(JTAG_UART_BASE); //Co ky tu moi thi dung de xu ly lenh do
+		if(stream_block_is_ready()){
+			stream_process_block(&block); //DMA van dang ghi nua kia
+			alt_putstr("BLOCK,");
+			print_decimal(block_count);
+			alt_putchar(',');
+			print_decimal(block.minimum); //mV
+			alt_putchar(',');
+			print_decimal(block.maximum); //mV
+			alt_putchar(',');
+			print_decimal(block.mean); //mV
+			alt_putchar(',');
+			print_decimal(block.crossing_count); //De ung dung tinh tan so
+			alt_putchar(',');
+			print_decimal(block.crossing_position);
+			alt_putchar(',');
+			print_decimal(block.busy_cycles/(AEGIS_CLOCK_CYCLES_PER_MILLISECOND/1000)); //Thoi gian CPU xu ly, us
+			alt_putchar('\n');
+			block_count = block_count + 1;
+		}
+	}
+	alt_putstr("STREAM_END,");
+	print_decimal(block_count); //So nua da xu ly
+	alt_putchar(',');
+	print_decimal(stream_get_overrun_count()); //So lan bi ghi de
+	alt_putchar(',');
+	print_decimal(stream_get_lost_count()); //So mau DMA lam mat
+	alt_putchar('\n');
+	stream_stop();
+}
 static void execute_line(void){ //Tach cac truong trong bo dem line va thuc hien lenh
 	char *fields[PROTOCOL_FIELD_COUNT]; //Con tro toi dau moi truong
 	unsigned int numbers[PROTOCOL_FIELD_COUNT]; //Gia tri so cua cac tham so, numbers[1] la tham so dau tien
@@ -363,6 +411,17 @@ static void execute_line(void){ //Tach cac truong trong bo dem line va thuc hien
 			send_benchmark(numbers[1]); //Tra loi bang 3 dong BENCHMARK
 		}
 	}
+	else if(strcmp(fields[0],"STREAM")==0){ //STREAM,<channel>,<seconds>
+		if(field_count!=3){
+			send_error("BAD_ARGUMENT",fields[0]);
+		}
+		else if(numbers[1]>STREAM_CHANNEL_MAXIMUM || numbers[2]==0 || numbers[2]>PROTOCOL_STREAM_SECONDS_MAXIMUM){
+			send_error("OUT_OF_RANGE",fields[0]);
+		}
+		else{
+			run_stream(numbers[1],numbers[2]); //Tra loi bang khoi STREAM
+		}
+	}
 	else{ //Lenh khong co trong giao thuc
 		send_error("UNKNOWN_COMMAND",fields[0]);
 	}
@@ -405,8 +464,12 @@ void protocol_initialize(void){
 }
 
 void protocol_poll(void){
-	unsigned int data = IORD_ALTERA_AVALON_JTAG_UART_DATA(JTAG_UART_BASE); //Doc thanh ghi DATA, lay ra 1 ky tu neu co
+	unsigned int data = unread_data; //Uu tien ky tu nhan duoc trong luc STREAM
 	unsigned int now; //Thoi gian hien tai, ms
+	unread_data = 0;
+	if((data&ALTERA_AVALON_JTAG_UART_DATA_RVALID_MSK)==0){ //Khong co ky tu cho san
+		data = IORD_ALTERA_AVALON_JTAG_UART_DATA(JTAG_UART_BASE); //Doc thanh ghi DATA, lay ra 1 ky tu neu co
+	}
 	if(data&ALTERA_AVALON_JTAG_UART_DATA_RVALID_MSK){ //Bit RVALID bang 1: co ky tu hop le
 		receive_character(data&ALTERA_AVALON_JTAG_UART_DATA_DATA_MSK); //8 bit thap la ky tu
 	}
