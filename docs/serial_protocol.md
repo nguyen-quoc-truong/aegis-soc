@@ -184,6 +184,7 @@ The signal frequency is the difference of `crossings` divided by the difference 
 | `RECORD,<channel>` | ADC channel | 0 to 7 | Record 8000 raw samples by DMA and reply with a RECORD block |
 | `BENCHMARK,<sample_divider>` | clock cycles | 300 to 5000; not in RUN | Compare CPU, FIFO and DMA sampling and reply with three BENCHMARK lines |
 | `STREAM,<channel>,<seconds>` | ADC channel, seconds | 0 to 7, 1 to 60 | Process samples continuously with two alternating buffers and reply with a STREAM block |
+
 Default thresholds after reset: high 3200 mV, low disabled. The `THRESHOLD` command overrides them.
 
 ## 4. States
