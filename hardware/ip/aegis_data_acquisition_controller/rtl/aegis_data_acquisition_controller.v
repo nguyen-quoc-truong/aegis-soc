@@ -12,7 +12,11 @@ module aegis_data_acquisition_controller( //IP thu thap du lieu va dieu khien, g
     output oADC_SCK, //Chan SCK cua LTC2308
     output oADC_SDI, //Chan SDI cua LTC2308
     input iADC_SDO, // Chan SDO cua LTC2308
-    output [3:0] oPwm //4 ngo ra PWM, cong cuoi cung nen khong co dau phay
+    output [3:0] oPwm, //4 ngo ra PWM
+    output [31:0] oMasterAddress, //Avalon master: dia chi DMA ghi
+    output oMasterWrite_n, //Avalon master: lenh ghi, muc thap
+    output [31:0] oMasterWriteData, //Avalon master: du lieu DMA ghi
+    input iMasterWaitRequest //Avalon master: bus dang ban, cong cuoi cung nen khong co dau phay
 );
     localparam ADDRESS_CONTROL = 5'h00; //Thanh ghi dieu khien
     localparam ADDRESS_ADC_CONFIG = 5'h01; //Kenh ADC va so mu trung binh
@@ -29,6 +33,11 @@ module aegis_data_acquisition_controller( //IP thu thap du lieu va dieu khien, g
     localparam ADDRESS_INTERRUPT_ENABLE = 5'h0C; //Cho phep ngat
     localparam ADDRESS_INTERRUPT_STATUS = 5'h0D; // Trang thai ngat
     localparam ADDRESS_TIMESTAMP = 5'h0E; //Bo dem thoi gian
+    localparam ADDRESS_DMA_CONTROL = 5'h18; //Bat tat DMA
+    localparam ADDRESS_DMA_BASE_ADDRESS = 5'h19; //Dia chi dau vung nho DMA ghi vao
+    localparam ADDRESS_DMA_LENGTH = 5'h1A; //Do dai vung nho, tinh theo tu 32 bit
+    localparam ADDRESS_DMA_WORD_INDEX = 5'h1B; //Vi tri DMA sap ghi
+    localparam ADDRESS_DMA_LOST_COUNT = 5'h1C; //So mau DMA lam mat
     localparam MINIMUM_SAMPLE_DIVIDER = 16'd300; //Chu ky lay mau toi thieu, 1 frame SPI mat khoang 140 chu ky
 
     reg adc_enable; //CONTROL bit 0: bat lay mau ADC
@@ -43,8 +52,11 @@ module aegis_data_acquisition_controller( //IP thu thap du lieu va dieu khien, g
     reg [15:0] sample_divider; //SAMPLE_DIVIDER: so chu ky giua 2 lan lay mau
     reg [11:0] threshold_high; //THRESHOLD_HIGH
     reg [11:0] threshold_low; //THRESHOLD_LOW
-    reg [2:0] interrupt_enable; //INTERRUPT_ENABLE
-    reg [2:0] interrupt_status; //INTERRUPT_STATUS
+    reg [4:0] interrupt_enable; //INTERRUPT_ENABLE
+    reg [4:0] interrupt_status; //INTERRUPT_STATUS
+    reg dma_enable; //DMA_CONTROL bit 0: bat DMA
+    reg [31:0] dma_base_address; //DMA_BASE_ADDRESS
+    reg [15:0] dma_length; //DMA_LENGTH
     reg [15:0] pwm_period [0:3]; //PWM_PERIOD cua 4 kenh
     reg [15:0] pwm_duty [0:3]; //PWM_DUTY cua 4 kenh
 
@@ -78,6 +90,10 @@ module aegis_data_acquisition_controller( //IP thu thap du lieu va dieu khien, g
     wire [31:0] fault_time; //Thoi diem loi dau tien
     wire [11:0] fault_value; //Gia tri luc loi dau tien
     wire fault_event; //Xung bao bat dau loi
+    wire [15:0] dma_word_index; //Vi tri DMA sap ghi
+    wire dma_half_event; //Xung bao DMA ghi xong nua dau
+    wire dma_full_event; //Xung bao DMA ghi xong nua sau
+    wire [31:0] dma_lost_count; //So mau DMA lam mat
 
     wire read_strobe = ~iChipSelect_n && ~iRead_n; //Dang co lenh doc toi IP
     wire write_strobe = ~iChipSelect_n && ~iWrite_n; //Dang co lenh ghi toi IP (1 chu ky)
@@ -91,8 +107,8 @@ module aegis_data_acquisition_controller( //IP thu thap du lieu va dieu khien, g
     wire [15:0] effective_sample_divider = (sample_divider < MINIMUM_SAMPLE_DIVIDER) ? MINIMUM_SAMPLE_DIVIDER : sample_divider; //Gia tri nho hon 300 thi dung 300
     wire force_off = fault && failsafe_enable; //Cat ca 4 kenh PWM khi co loi va bat fail-safe
 
-    wire [2:0] interrupt_set_mask = {fault_event, (fifo_half_full && !fifo_half_full_previous), average_valid}; //Bit 2 loi, bit 1 FIFO vua dat mot nua, bit 0 co trung binh moi
-    wire [2:0] interrupt_clear_mask = (write_strobe && (iAddress == ADDRESS_INTERRUPT_STATUS)) ? iWriteData[2:0] : 3'd0; //Ghi 1 vao bit nao thi xoa co do
+    wire [4:0] interrupt_set_mask = {dma_full_event, dma_half_event, fault_event, (fifo_half_full && !fifo_half_full_previous), average_valid}; //Bit 4 DMA xong nua sau, bit 3 DMA xong nua dau, bit 2 loi, bit 1 FIFO vua dat mot nua, bit 0 co trung binh moi
+    wire [4:0] interrupt_clear_mask = (write_strobe && (iAddress == ADDRESS_INTERRUPT_STATUS)) ? iWriteData[4:0] : 5'd0; //Ghi 1 vao bit nao thi xoa co do
     assign oInterrupt = |(interrupt_status & interrupt_enable); //Ngat bang 1 khi co co ngat duoc cho phep
         
     always @(posedge iClock, negedge iReset_n) //Khoi ghi cac thanh ghi cau hinh tu Avalon
@@ -110,7 +126,10 @@ module aegis_data_acquisition_controller( //IP thu thap du lieu va dieu khien, g
             sample_divider <= 16'd500; //Mac dinh 100 000 mau moi giay
             threshold_high <= 12'hFFF; //Mac dinh khong bao gio vuot nguong tren
             threshold_low <= 12'd0; //Mac dinh tat nguong duoi
-            interrupt_enable <= 3'd0; //Mac dinh tat ngat
+            interrupt_enable <= 5'd0; //Mac dinh tat ngat
+            dma_enable <= 1'b0; //Mac dinh tat DMA
+            dma_base_address <= 32'd0; //Chua co vung nho
+            dma_length <= 16'd0; //Do dai 0 nen DMA khong ghi
             for (index=0; index<4; index=index + 1) //Xoa cau hinh 4 kenh PWM
             begin
                 pwm_period[index] <= 16'd0; //Chu ky kenh index ve 0
@@ -151,7 +170,19 @@ module aegis_data_acquisition_controller( //IP thu thap du lieu va dieu khien, g
                     end
                     ADDRESS_INTERRUPT_ENABLE: //Dia chi 0x0C
                     begin
-                        interrupt_enable <= iWriteData[2:0]; //Lay 3 bit thap
+                        interrupt_enable <= iWriteData[4:0]; //Lay 5 bit thap
+                    end
+                    ADDRESS_DMA_CONTROL: //Dia chi 0x18
+                    begin
+                        dma_enable <= iWriteData[0]; //Bit 0
+                    end
+                    ADDRESS_DMA_BASE_ADDRESS: //Dia chi 0x19
+                    begin
+                        dma_base_address <= iWriteData; //Du 32 bit
+                    end
+                    ADDRESS_DMA_LENGTH: //Dia chi 0x1A
+                    begin
+                        dma_length <= iWriteData[15:0]; //Lay 16 bit thap
                     end
                     default: //Cac dia chi con lai
                     begin
@@ -184,7 +215,7 @@ module aegis_data_acquisition_controller( //IP thu thap du lieu va dieu khien, g
             new_raw_sample <= 1'b0; //Chua co mau tho moi
             adc_average <= 12'd0; //Chua co gia tri trung binh
             new_average <= 1'b0; //Chua co gia tri trung binh moi
-            interrupt_status <= 3'd0; //Khong co co ngat nao
+            interrupt_status <= 5'd0; //Khong co co ngat nao
             fifo_half_full_previous <= 1'b0; //FIFO ban dau rong
             read_second_cycle <= 1'b0; //Chua co lan doc nao
         end
@@ -271,6 +302,24 @@ module aegis_data_acquisition_controller( //IP thu thap du lieu va dieu khien, g
         .oHalfFull (fifo_half_full), //Co day mot nua
         .oFull (fifo_full) //Co day
     );
+    sample_dma_writer dma_writer( //DMA: ghi moi mau tho thang vao bo nho
+        .iClock (iClock), //Clock chung
+        .iReset_n (iReset_n), //Reset chung
+        .iEnable (dma_enable), //Bat tat tu DMA_CONTROL
+        .iBaseAddress (dma_base_address), //Dia chi dau vung nho
+        .iLengthWords (dma_length), //Do dai vung nho
+        .iSampleValid (spi_done), //Moi ket qua chuyen doi la mot mau
+        .iSampleChannel (spi_channel), //Kenh cua mau
+        .iSample (spi_sample), //Gia tri mau
+        .oMasterAddress (oMasterAddress), //Noi thang ra bus
+        .oMasterWrite_n (oMasterWrite_n), //Noi thang ra bus
+        .oMasterWriteData (oMasterWriteData), //Noi thang ra bus
+        .iMasterWaitRequest (iMasterWaitRequest), //Tu bus ve
+        .oWordIndex (dma_word_index), //Vi tri sap ghi
+        .oHalfEvent (dma_half_event), //Xong nua dau
+        .oFullEvent (dma_full_event), //Xong nua sau
+        .oLostCount (dma_lost_count) //So mau mat
+    );
     fault_controller fault_monitor( //Bo so sanh nguong va chot loi
         .iClock (iClock), //Clock chung
         .iReset_n (iReset_n), //Reset chung
@@ -326,8 +375,8 @@ module aegis_data_acquisition_controller( //IP thu thap du lieu va dieu khien, g
                 ADDRESS_THRESHOLD_LOW: oReadData <= {20'd0, threshold_low}; //12 bit thap
                 ADDRESS_FAULT_TIME: oReadData <= fault_time; //Du 32 bit
                 ADDRESS_FAULT_VALUE: oReadData <= {20'd0, fault_value}; //12 bit thap
-                ADDRESS_INTERRUPT_ENABLE: oReadData <= {29'd0, interrupt_enable}; //3 bit thap
-                ADDRESS_INTERRUPT_STATUS: oReadData <= {29'd0, interrupt_status}; //3 bit thap
+                ADDRESS_INTERRUPT_ENABLE: oReadData <= {27'd0, interrupt_enable}; //5 bit thap
+                ADDRESS_INTERRUPT_STATUS: oReadData <= {27'd0, interrupt_status}; //5 bit thap
                 ADDRESS_TIMESTAMP: oReadData <= timestamp; //Du 32 bit
                 5'h10: oReadData <= {16'd0, pwm_period[0]}; //PWM_PERIOD_0
                 5'h11: oReadData <= {16'd0, pwm_duty[0]}; //PWM_DUTY_0
@@ -337,6 +386,11 @@ module aegis_data_acquisition_controller( //IP thu thap du lieu va dieu khien, g
                 5'h15: oReadData <= {16'd0, pwm_duty[2]}; //PWM_DUTY_2
                 5'h16: oReadData <= {16'd0, pwm_period[3]}; //PWM_PERIOD_3
                 5'h17: oReadData <= {16'd0, pwm_duty[3]}; //PWM_DUTY_3
+                ADDRESS_DMA_CONTROL: oReadData <= {31'd0, dma_enable}; //Bit 0
+                ADDRESS_DMA_BASE_ADDRESS: oReadData <= dma_base_address; //Du 32 bit
+                ADDRESS_DMA_LENGTH: oReadData <= {16'd0, dma_length}; //16 bit thap
+                ADDRESS_DMA_WORD_INDEX: oReadData <= {16'd0, dma_word_index}; //16 bit thap
+                ADDRESS_DMA_LOST_COUNT: oReadData <= dma_lost_count; //Du 32 bit
                 default: oReadData <= 32'd0; //Vung du tru doc ra 0
             endcase
         end
