@@ -144,6 +144,30 @@ BENCHMARK,<method>,<sample_divider>,<expected>,<received>,<load>,<missed>
 | load | Processor time used for sampling, per mille, compared with a run without sampling |
 | missed | Periods of the 1 ms control interrupt that were missed |
 
+### 2.8 STREAM
+
+Reply to the `STREAM` command. The DMA writes one half of the sample memory while the processor analyzes the other half, so recording never stops.
+
+```
+STREAM,<timestamp>,<channel>,<sample_period>,<block_samples>
+BLOCK,<index>,<minimum>,<maximum>,<mean>,<crossings>,<position>,<busy>
+...
+STREAM_END,<blocks>,<overruns>,<lost>
+```
+
+| Field | Meaning |
+|---|---|
+| sample_period | Time between two samples of this channel in nanoseconds (12000) |
+| block_samples | Samples of this channel in one half (4096, 49 ms) |
+| minimum, maximum, mean | Voltage in this block, millivolts |
+| crossings | Rising crossings of the middle level since the start |
+| position | Sample number of the latest rising crossing since the start |
+| busy | Processor time used for this block in microseconds |
+| overruns | Blocks that the DMA started to overwrite before the processor finished |
+| lost | Samples dropped by the DMA |
+
+The signal frequency is the difference of `crossings` divided by the difference of `position` times `sample_period`. The control loop and the hardware fail-safe keep running; TELEMETRY and FAULT lines pause until `STREAM_END`. Any new command ends the stream early.
+
 ## 3. Commands from the PC
 
 | Command | Arguments | Range | Effect |
@@ -159,6 +183,7 @@ BENCHMARK,<method>,<sample_divider>,<expected>,<received>,<load>,<missed>
 | `CAPTURE,<setpoint>` | millivolts | 300 to 3000; only in RUN | Apply a setpoint step and reply with a CAPTURE block |
 | `RECORD,<channel>` | ADC channel | 0 to 7 | Record 8000 raw samples by DMA and reply with a RECORD block |
 | `BENCHMARK,<sample_divider>` | clock cycles | 300 to 5000; not in RUN | Compare CPU, FIFO and DMA sampling and reply with three BENCHMARK lines |
+| `STREAM,<channel>,<seconds>` | ADC channel, seconds | 0 to 7, 1 to 60 | Process samples continuously with two alternating buffers and reply with a STREAM block |
 Default thresholds after reset: high 3200 mV, low disabled. The `THRESHOLD` command overrides them.
 
 ## 4. States
@@ -224,4 +249,4 @@ Default thresholds after reset: high 3200 mV, low disabled. The `THRESHOLD` comm
 | 1.0 | 2026-12-07 | First version |
 | 1.1 | 2026-12-07 | Default thresholds documented (high 3200 mV, low disabled) |
 | 1.2 | 2026-12-07 | CAPTURE command for high-resolution step capture from the IP FIFO |
-| 1.3 | 2026-12-28 | RECORD and BENCHMARK commands, TIMEOUT error code |
+| 1.3 | 2026-12-28 | RECORD, BENCHMARK and STREAM commands, TIMEOUT error code |

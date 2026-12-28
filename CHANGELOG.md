@@ -11,6 +11,7 @@ All notable changes to this project are documented in this file. The format foll
 - `sample_memory`: 32 KB on-chip memory for the DMA buffer
 - `RECORD` command (`aegis_recorder`): 8000 consecutive raw samples of one channel recorded by the DMA
 - `BENCHMARK` command (`aegis_benchmark`): lost samples, processor load and missed control periods for CPU, FIFO and DMA sampling
+- `STREAM` command (`aegis_stream`): continuous recording with two alternating buffers, live minimum, maximum, mean and frequency, overrun detection
 - `aegis_monitor.py`: window with the waveform and spectrum of a recording, CSV export of the samples, buttons for `RECORD` and `BENCHMARK`
 
 ### Changed
