@@ -1,0 +1,35 @@
+name: Simulation
+
+on: [push, pull_request]
+
+jobs:
+  simulation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the repository
+        uses: actions/checkout@v6
+
+      - name: Install Icarus Verilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog
+
+      - name: Run every testbench
+        working-directory: hardware/ip/aegis_data_acquisition_controller/simulation
+        run: |
+          failed=0
+          for file in tb_*.v
+          do
+            name=${file%.v}
+            iverilog -g2001 -s $name -o $name.out ../rtl/*.v ltc2308_model.v $file || true
+            timeout 120 vvp -n $name.out > $name.log || true
+            grep -E "^FAIL|^TIMEOUT" $name.log || true
+            if grep -q "PASS, 0 FAIL" $name.log
+            then
+              grep "PASS, 0 FAIL" $name.log
+            else
+              echo "$name FAILED"
+              failed=1
+            fi
+          done
+          exit $failed

@@ -1,5 +1,6 @@
 # AEGIS – SoC Data Acquisition and Control
 
+![Simulation](https://github.com/nguyen-quoc-truong/aegis-soc/actions/workflows/simulation.yml/badge.svg?branch=feature/sample-dma)
 Course project for **System-on-Chip Practice**, Faculty of Electronics and Telecommunications, University of Science, Vietnam National University Ho Chi Minh City.
 
 | Item | Detail |
@@ -90,6 +91,7 @@ The loopback uses an RC low-pass filter (10 kOhm, 1 uF) from GPIO_0 to ADC input
 cd hardware/ip/aegis_data_acquisition_controller/simulation
 vsim -do run_<module>.do
 ```
+GitHub Actions runs all testbenches with Icarus Verilog on every push (`.github/workflows/simulation.yml`).
 
 ## 7. Team
 
