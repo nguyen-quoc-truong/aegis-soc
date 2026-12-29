@@ -15,13 +15,14 @@ jobs:
           sudo apt-get install -y iverilog
 
       - name: Run every testbench
-        working-directory: hardware/ip/aegis_data_acquisition_controller/simulation
         run: |
           failed=0
-          for file in tb_*.v
+          for file in hardware/ip/*/simulation/tb_*.v
           do
-            name=${file%.v}
-            iverilog -g2001 -s $name -o $name.out ../rtl/*.v ltc2308_model.v $file || true
+            folder=$(dirname $file)
+            name=$(basename $file .v)
+            models=$(ls $folder/*_model.v 2>/dev/null || true)
+            iverilog -g2001 -s $name -o $name.out $folder/../rtl/*.v $models $file || true
             timeout 300 vvp -n $name.out > $name.log || true
             grep -E "^FAIL|^TIMEOUT" $name.log || true
             if grep -q "PASS, 0 FAIL" $name.log

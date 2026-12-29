@@ -176,6 +176,37 @@ class ReactionWindow(tk.Toplevel): #Cua so bieu do phan bo thoi gian phan ung cu
             writer = csv.writer(csv_file)
             writer.writerow(["index", "reaction_nanoseconds"])
             writer.writerows(enumerate(self.times))
+class SpectrumWindow(tk.Toplevel): #Cua so pho tan so do mach FFT tren FPGA tinh
+    def __init__(self, parent, channel):
+        super().__init__(parent)
+        self.title(f"Hardware spectrum of channel {channel}")
+        self.channel = channel
+        self.live = tk.BooleanVar(value=False) #Bat thi tu do lai lien tuc
+        ttk.Checkbutton(self, text="Live", variable=self.live, command=parent.request_spectrum).pack(anchor=tk.W, padx=8, pady=4)
+        self.summary = ttk.Label(self) #Dinh lon nhat va thoi gian tinh
+        self.summary.pack(anchor=tk.W, padx=8)
+        figure = Figure(figsize=(8, 5), dpi=100)
+        self.axis = figure.add_subplot(1, 1, 1)
+        self.line, = self.axis.plot([], [])
+        self.axis.set_xlabel("Frequency (kHz)")
+        self.axis.set_ylabel("Amplitude (mV)")
+        self.axis.grid(True)
+        self.canvas = FigureCanvasTkAgg(figure, master=self)
+        self.canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
+        NavigationToolbar2Tk(self.canvas, self)
+
+    def show(self, header, amplitudes): #header: be rong o tan so (mHz), so o, thoi gian phan cung, ke ca chep, CPU (ns), chenh lech (mV)
+        bin_width, count, hardware_time, total_time, software_time, difference = header
+        frequencies = [index * bin_width / 1e6 for index in range(count)] #kHz
+        self.line.set_data(frequencies, amplitudes)
+        self.axis.set_xlim(0, frequencies[-1])
+        self.axis.set_ylim(0, max(10, 1.2 * max(amplitudes)))
+        peak = max(range(1, count), key=lambda index: amplitudes[index]) #Bo o 0
+        text = f"Largest peak: {frequencies[peak] * 1000:.0f} Hz, {amplitudes[peak]:.0f} mV.  Hardware: {hardware_time / 1e6:.3f} ms, {total_time / 1e6:.2f} ms with data copy"
+        if software_time > 0: #Co chay CPU de so sanh
+            text += f".  Processor: {software_time / 1e6:.1f} ms, largest difference {difference} mV"
+        self.summary.config(text=text)
+        self.canvas.draw_idle()
 class MonitorApplication(tk.Tk): #Cua so chinh
     def __init__(self, terminal_path):
         super().__init__()
@@ -192,6 +223,9 @@ class MonitorApplication(tk.Tk): #Cua so chinh
         self.reaction_state = "" #Trang thai he thong luc do thoi gian phan ung
         self.reaction_count = "0" #So lan do ma board bao
         self.reaction_times = [] #Thoi gian phan ung cua khoi REACTION dang nhan, ns
+        self.spectrum_header = None #Cac truong cua dong SPECTRUM dang nhan
+        self.spectrum_amplitudes = [] #Bien do cua khoi SPECTRUM dang nhan, mV
+        self.spectrum_window = None #Cua so pho gan nhat
         self.times = deque(maxlen=MAXIMUM_POINTS) #Thoi gian, giay
         self.setpoints = deque(maxlen=MAXIMUM_POINTS) #Diem dat, mV
         self.measured = deque(maxlen=MAXIMUM_POINTS) #Gia tri do, mV
@@ -239,6 +273,7 @@ class MonitorApplication(tk.Tk): #Cua so chinh
         self.benchmark_entry = self.add_command_row(command_frame, "Compare CPU, FIFO, DMA", ["500"], "BENCHMARK")
         self.stream_entries = self.add_command_row(command_frame, "Stream (channel, seconds)", ["1", "10"], "STREAM")
         self.reaction_entry = self.add_command_row(command_frame, "Reaction time (faults)", ["1000"], "REACTION")
+        self.spectrum_entries = self.add_command_row(command_frame, "Spectrum (channel, compare)", ["1", "1"], "SPECTRUM")
         self.mode_entry = self.add_command_row(monitoring_frame, "Hardware control (0, 1)", ["1"], "MODE")
         self.monitor_entry = self.add_command_row(monitoring_frame, "Motor monitoring (0, 1)", ["1"], "MONITOR")
         self.motor_entry = self.add_command_row(monitoring_frame, "Motor duty (0 to 800)", ["400"], "MOTOR")
@@ -430,6 +465,19 @@ class MonitorApplication(tk.Tk): #Cua so chinh
                 pass
             if fields[0] == "STREAM_END":
                 self.add_message(line)
+        elif fields[0] == "SPECTRUM" and len(fields) == 9: #SPECTRUM,<timestamp>,<channel>,<bin_width>,<count>,<hardware>,<total>,<software>,<difference>
+            try:
+                self.spectrum_header = [int(value) for value in fields[2:9]]
+            except ValueError: #Dong bi loi, bo qua lan do nay
+                self.spectrum_header = None
+            self.spectrum_amplitudes = []
+        elif fields[0] == "BIN" and len(fields) == 3: #BIN,<index>,<4 chu so hex cho moi bien do, mV nhan 16>
+            try:
+                self.spectrum_amplitudes += [int(fields[2][position:position + 4], 16) / 16 for position in range(0, len(fields[2]), 4)]
+            except ValueError: #Dong bi loi, finish_spectrum se bo qua
+                pass
+        elif fields[0] == "SPECTRUM_END":
+            self.finish_spectrum()
         elif fields[0] == "REACTION" and len(fields) == 4: #REACTION,<timestamp>,<state>,<count>
             self.reaction_state = fields[2]
             self.reaction_count = fields[3]
@@ -445,6 +493,21 @@ class MonitorApplication(tk.Tk): #Cua so chinh
         elif line:
             self.add_message(line) #INFO, OK, ERROR, FAULT va cac dong khac
     
+    def finish_spectrum(self): #Da nhan SPECTRUM_END: ve len cua so, neu dang Live thi do tiep
+        if self.spectrum_header is None or len(self.spectrum_amplitudes) != self.spectrum_header[2]:
+            self.add_message("SPECTRUM incomplete")
+            return
+        channel = self.spectrum_header[0]
+        if self.spectrum_window is None or not self.spectrum_window.winfo_exists() or self.spectrum_window.channel != channel:
+            self.spectrum_window = SpectrumWindow(self, channel)
+        self.spectrum_window.show(self.spectrum_header[1:], self.spectrum_amplitudes)
+        self.request_spectrum()
+
+    def request_spectrum(self): #Che do Live: gui lenh tiep theo, khong ghi vao khung Messages
+        window = self.spectrum_window
+        if self.connection is not None and window is not None and window.winfo_exists() and window.live.get():
+            self.connection.send(f"SPECTRUM,{window.channel},0")
+
     def finish_record(self): #Da nhan RECORD_END: kiem tra du mau roi mo cua so
         if self.record_header is None:
             return

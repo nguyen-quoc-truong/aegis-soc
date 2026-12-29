@@ -19,6 +19,7 @@ BENCHMARK_REPEATS = 3 #So lan do o moi chu ky
 REACTION_COUNT = 1000 #So lan tao loi
 SOURCE_ERROR_MAXIMUM = 0.02 #Tan so do duoc sai toi da 2 phan tram
 SOURCE_AMPLITUDE_MINIMUM = 50 #Nho hon muc nay coi nhu chua noi nguon, mV
+SPECTRUM_DIFFERENCE_MAXIMUM = 5 #Mach FFT va CPU chenh nhau toi da, mV
 TONE_MINIMUM = 200 #Khoang tan so ma lenh TONE cho phep, Hz
 TONE_MAXIMUM = 6000
 HANG_SECONDS = 10 #Thoi gian treo CPU de kip noi dien tro
@@ -41,6 +42,7 @@ class Board: #Gui lenh va nhan tra loi, luu lai moi dong
         self.log = open(log_path, "w") #Luu nguyen van de phan tich lai khi can
         self.connection = TerminalConnection(terminal_path, self.lines)
         self.has_history = False #True khi firmware co lenh HISTORY (tu 0.5.0)
+        self.has_spectrum = False #True khi firmware co lenh SPECTRUM (tu 0.6.0)
 
     def read(self, deadline): #Lay 1 dong, tra ve None khi het gio
         try:
@@ -164,7 +166,12 @@ class Checker: #Chay tung phep kiem tra va ghi ket qua
             self.board.has_history = True
         except CheckError: #Firmware 0.4.0 khong co SDRAM, van kiem tra cac phan khac
             return "firmware 0.4.0, no SDRAM recording"
-        return "firmware with SDRAM recording"
+        try:
+            self.board.collect("SPECTRUM,0,0", "SPECTRUM_END", BLOCK_TIMEOUT)
+            self.board.has_spectrum = True
+        except CheckError: #Firmware 0.5.0 khong co mach FFT
+            return "firmware 0.5.0, no hardware spectrum"
+        return "firmware with SDRAM recording and hardware spectrum"
 
     def check_steady_state(self): #Sai so xac lap cua 2 bo dieu khien
         rows = []
@@ -321,6 +328,38 @@ class Checker: #Chay tung phep kiem tra va ghi ket qua
         self.board.prepare()
         return detail
 
+    def hardware_spectrum(self, channel, compare, name): #SPECTRUM 1 kenh, tra ve cac truong tieu de va bien do (mV)
+        lines = self.board.collect(f"SPECTRUM,{channel},{compare}", "SPECTRUM_END", BLOCK_TIMEOUT)
+        header = [int(value) for value in next(line for line in lines if line.startswith("SPECTRUM,")).split(",")[1:]]
+        text = "".join(line.split(",")[2] for line in lines if line.startswith("BIN,"))
+        amplitudes = numpy.array([int(text[position:position + 4], 16) / 16 for position in range(0, len(text), 4)])
+        if len(amplitudes) != header[3]:
+            raise CheckError(f"{len(amplitudes)} of {header[3]} amplitudes received")
+        self.save(name, ["frequency_hertz", "amplitude_millivolts"], [[index * header[2] / 1000, value] for index, value in enumerate(amplitudes)])
+        return header, amplitudes
+
+    def check_spectrum(self): #Mach FFT va CPU phai cho cung ket qua, do luon toc do
+        self.board.prepare()
+        self.board.request("SET,1650")
+        self.board.request("RUN")
+        self.board.telemetry(1)
+        header, amplitudes = self.hardware_spectrum(0, 1, "spectrum_channel_0.csv")
+        hardware, total, software, difference = header[4:8]
+        detail = f"hardware {hardware / 1e6:.3f} ms, {total / 1e6:.2f} ms with data copy, processor {software / 1e6:.1f} ms, largest difference {difference} mV"
+        if difference > SPECTRUM_DIFFERENCE_MAXIMUM:
+            raise CheckError(detail)
+        return detail
+
+    def check_source_spectrum(self): #Pho phan cung cua nguon that
+        self.board.prepare()
+        header, amplitudes = self.hardware_spectrum(1, 1, "spectrum_source.csv")
+        peak = int(numpy.argmax(amplitudes[2:])) + 2 #Bo vung gan 0 Hz
+        frequency = peak * header[2] / 1000
+        detail = f"peak at {frequency:.0f} Hz, {amplitudes[peak]:.0f} mV, difference from the processor {header[7]} mV"
+        if abs(frequency - self.arguments.source) > 1.5 * header[2] / 1000 or header[7] > SPECTRUM_DIFFERENCE_MAXIMUM:
+            raise CheckError(detail)
+        return detail
+
     def spectrum_peak(self, samples, rate): #Tan so va bien do cua thanh phan lon nhat
         window = numpy.hanning(len(samples))
         spectrum = numpy.abs(numpy.fft.rfft((samples - samples.mean()) * window)) * 2 / window.sum()
@@ -469,6 +508,8 @@ def main(): #Chuong trinh chinh
                 checker.run("Continuous stream", checker.check_stream)
                 checker.run("Processor reaction time", checker.check_reaction)
                 checker.run("Threshold protection", checker.check_threshold)
+                if board.has_spectrum:
+                    checker.run("Hardware spectrum", checker.check_spectrum)
                 if board.has_history:
                     checker.run("SDRAM", checker.check_memory)
                     checker.run("Long recording", checker.check_history)
@@ -476,6 +517,8 @@ def main(): #Chuong trinh chinh
                 checker.run("Real source", checker.check_source)
                 if checker.results[-1][0] == "PASS":
                     checker.run("Continuous stream of the source", checker.check_source_stream)
+                    if board.has_spectrum:
+                        checker.run("Hardware spectrum of the source", checker.check_source_spectrum)
                     if TONE_MINIMUM <= arguments.source <= TONE_MAXIMUM:
                         checker.run("Tone detector", checker.check_tone)
             if arguments.manual:
