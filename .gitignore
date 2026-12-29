@@ -56,3 +56,4 @@ venv/
 Thumbs.db
 .DS_Store
 *~
+pc_application/results/
