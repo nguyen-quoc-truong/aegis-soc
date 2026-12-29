@@ -11,6 +11,7 @@
 #include "aegis_stream.h" //Hai vung nho luan phien
 #include "aegis_reaction.h" //Do thoi gian phan ung nhieu lan
 #include "aegis_monitoring.h" //Dong co, micro, dong dien
+#include "aegis_history.h" //Ghi dai vao SDRAM
 #include "aegis_protocol.h" //Khai bao cua module nay
 
 #define PROTOCOL_FIELD_COUNT 4 //Ten lenh va toi da 3 tham so
@@ -312,6 +313,63 @@ static void run_reaction(unsigned int count){ //Tao loi nhieu lan va gui thoi gi
 	}
 	alt_putstr("REACTION_END\n");
 }
+static void send_history_end(void){ //Gui HISTORY_END,<duration>,<fault_offset>,<lost>
+	history_summary summary; //Tong ket cua lan ghi vua dung
+	history_get_summary(&summary);
+	alt_putstr("HISTORY_END,");
+	print_decimal(summary.duration); //Do dai doan giu duoc, ms
+	alt_putchar(',');
+	print_decimal(summary.fault_offset); //Loi truoc diem cuoi bao nhieu ms, 0 la khong co loi
+	alt_putchar(',');
+	print_decimal(summary.lost_count); //So mau DMA lam mat
+	alt_putchar('\n');
+}
+
+static void run_replay(unsigned int channel,unsigned int milliseconds,unsigned int step){ //Gui lai 1 doan trong SDRAM, cung dinh dang voi RECORD
+	history_summary summary; //De lay so mau mat
+	int count = history_select(channel,milliseconds,step); //So mau se gui
+	int index; //Bien chay
+	if(count<0){ //Khong con du lieu xa toi do
+		send_error("OUT_OF_RANGE","REPLAY");
+		return;
+	}
+	history_get_summary(&summary);
+	alt_putstr("RECORD,");
+	print_decimal(control_get_milliseconds()); //Thoi diem gui, ms
+	alt_putchar(',');
+	print_decimal(channel); //Kenh ADC
+	alt_putchar(',');
+	print_decimal(history_get_period()); //Khoang cach giua 2 mau, ns
+	alt_putchar(',');
+	print_decimal(count); //So mau se gui
+	alt_putchar(',');
+	print_decimal(summary.lost_count); //So mau DMA lam mat
+	alt_putchar('\n');
+	for(index = 0; index<count; index++){
+		if(index%PROTOCOL_RAW_SAMPLES_PER_LINE==0){ //Dau dong moi
+			alt_putstr("RAW,");
+			print_decimal(index); //So thu tu cua mau dau tien trong dong
+			alt_putchar(',');
+		}
+		print_sample(history_get_sample());
+		if(index%PROTOCOL_RAW_SAMPLES_PER_LINE==PROTOCOL_RAW_SAMPLES_PER_LINE - 1){ //Het dong
+			alt_putchar('\n');
+		}
+	}
+	alt_putstr("RECORD_END\n");
+}
+
+static void run_memory_test(void){ //Gui MEMORY,<kilobytes>,<tested_words>,<errors>
+	unsigned int tested_count; //So tu da thu
+	unsigned int errors = history_test_memory(&tested_count); //So tu doc sai
+	alt_putstr("MEMORY,");
+	print_decimal(SDRAM_SPAN/1024); //Dung luong, KB
+	alt_putchar(',');
+	print_decimal(tested_count);
+	alt_putchar(',');
+	print_decimal(errors);
+	alt_putchar('\n');
+}
 static void execute_line(void){ //Tach cac truong trong bo dem line va thuc hien lenh
 	char *fields[PROTOCOL_FIELD_COUNT]; //Con tro toi dau moi truong
 	unsigned int numbers[PROTOCOL_FIELD_COUNT]; //Gia tri so cua cac tham so, numbers[1] la tham so dau tien
@@ -335,6 +393,10 @@ static void execute_line(void){ //Tach cac truong trong bo dem line va thuc hien
 			send_error("BAD_ARGUMENT",fields[0]);
 			return;
 		}
+	}
+	if(history_is_active() && (strcmp(fields[0],"RECORD")==0 || strcmp(fields[0],"STREAM")==0 || strcmp(fields[0],"BENCHMARK")==0 || strcmp(fields[0],"REACTION")==0 || strcmp(fields[0],"MONITOR")==0 || strcmp(fields[0],"MEMORY")==0)){ //Cac lenh nay dung DMA hoac doi cau hinh ADC, se lam hong du lieu dang ghi
+		send_error("NOT_ALLOWED",fields[0]);
+		return;
 	}
 	if(strcmp(fields[0],"SET")==0){ //SET,<setpoint>
 		if(field_count!=2){
@@ -583,6 +645,47 @@ static void execute_line(void){ //Tach cac truong trong bo dem line va thuc hien
 			monitoring_hang(numbers[1]);
 		}
 	}
+	else if(strcmp(fields[0],"MEMORY")==0){ //MEMORY: thu SDRAM
+		if(field_count!=1){
+			send_error("BAD_ARGUMENT",fields[0]);
+		}
+		else{
+			run_memory_test(); //Tra loi bang 1 dong MEMORY
+		}
+	}
+	else if(strcmp(fields[0],"HISTORY")==0){ //HISTORY,<0|1>: dung hoac bat dau ghi 3 kenh vao SDRAM
+		if(field_count!=2){
+			send_error("BAD_ARGUMENT",fields[0]);
+		}
+		else if(numbers[1]>1){
+			send_error("OUT_OF_RANGE",fields[0]);
+		}
+		else if(numbers[1]==0){
+			send_ok(fields[0]);
+			if(history_is_active()){
+				history_stop();
+				send_history_end();
+			}
+		}
+		else if(history_is_active() || monitoring_is_active()==0 || aegis_is_fault()){ //Phai MONITOR,1 truoc de do du 3 kenh
+			send_error("NOT_ALLOWED",fields[0]);
+		}
+		else{
+			history_start();
+			send_ok(fields[0]);
+		}
+	}
+	else if(strcmp(fields[0],"REPLAY")==0){ //REPLAY,<channel>,<milliseconds>,<step>: xem lai tu truoc diem cuoi bao nhieu ms
+		if(field_count!=4){
+			send_error("BAD_ARGUMENT",fields[0]);
+		}
+		else if(numbers[1]>HISTORY_CHANNEL_MAXIMUM || numbers[3]==0 || numbers[3]>HISTORY_STEP_MAXIMUM){
+			send_error("OUT_OF_RANGE",fields[0]);
+		}
+		else{
+			run_replay(numbers[1],numbers[2],numbers[3]); //Tra loi bang khoi RECORD
+		}
+	}
 	else{ //Lenh khong co trong giao thuc
 		send_error("UNKNOWN_COMMAND",fields[0]);
 	}
@@ -654,5 +757,8 @@ void protocol_poll(void){
 	if(monitor_pending && output_has_space()){ //Cho dong TELEMETRY gui xong moi gui tiep
 		send_monitor();
 		monitor_pending = 0;
+	}
+	if(history_poll()){ //Co loi va da ghi them 1 giay
+		send_history_end();
 	}
 }
