@@ -20,6 +20,7 @@ MAXIMUM_POINTS = 2000 #So diem giu trong bo nho, du cho 40 giay o 50 dong moi gi
 MAXIMUM_LINES_PER_REFRESH = 500 #So dong xu ly toi da moi lan cap nhat, tranh giao dien bi dung
 VOLTAGE_AXIS_MAXIMUM = 3500 #Truc dien ap, mV
 DUTY_AXIS_MAXIMUM = 1000 #Truc duty, phan nghin
+MOTOR_AXIS_MAXIMUM = 1500 #Truc dong dien (mA) va bien do am (mV)
 
 
 class TerminalConnection: #Ket noi voi board qua nios2-terminal
@@ -195,6 +196,10 @@ class MonitorApplication(tk.Tk): #Cua so chinh
         self.setpoints = deque(maxlen=MAXIMUM_POINTS) #Diem dat, mV
         self.measured = deque(maxlen=MAXIMUM_POINTS) #Gia tri do, mV
         self.duties = deque(maxlen=MAXIMUM_POINTS) #Duty, phan nghin
+        self.monitor_times = deque(maxlen=MAXIMUM_POINTS) #Thoi gian cua cac dong MONITOR, giay
+        self.motor_duties = deque(maxlen=MAXIMUM_POINTS) #Duty dong co, phan nghin
+        self.currents = deque(maxlen=MAXIMUM_POINTS) #Dong dien dong co, mA
+        self.tone_levels = deque(maxlen=MAXIMUM_POINTS) #Bien do am can tim, mV
         self.build_controls()
         self.build_plot()
         self.protocol("WM_DELETE_WINDOW", self.on_close)
@@ -205,22 +210,26 @@ class MonitorApplication(tk.Tk): #Cua so chinh
         panel.pack(side=tk.LEFT, fill=tk.Y)
         connection_frame = ttk.LabelFrame(panel, text="Connection", padding=6)
         connection_frame.pack(fill=tk.X, pady=4)
-        ttk.Button(connection_frame, text="Connect to board", command=self.connect_board).pack(fill=tk.X)
-        ttk.Button(connection_frame, text="Open recorded session", command=self.open_replay).pack(fill=tk.X, pady=2)
-        ttk.Button(connection_frame, text="Disconnect", command=self.disconnect).pack(fill=tk.X)
+        for text, command in (("Connect to board", self.connect_board), ("Open recording", self.open_replay), ("Disconnect", self.disconnect)):
+            ttk.Button(connection_frame, text=text, command=command).pack(side=tk.LEFT, fill=tk.X, expand=True) #3 nut nam ngang de con cho cho khung Messages
         status_frame = ttk.LabelFrame(panel, text="Status", padding=6)
         status_frame.pack(fill=tk.X, pady=4)
         self.status_values = {} #Nhan hien gia tri trang thai
-        for row, name in enumerate(["State", "Fault source", "Setpoint (mV)", "Measured (mV)", "Duty (%)"]):
-            ttk.Label(status_frame, text=name).grid(row=row, column=0, sticky=tk.W)
+        names = ["State", "Fault source", "Setpoint (mV)", "Measured (mV)", "Duty (%)", "Motor duty (%)", "Motor current (mA)", "Tone level (mV)"]
+        for index, name in enumerate(names): #2 cot, moi cot 4 gia tri
+            ttk.Label(status_frame, text=name).grid(row=index % 4, column=index // 4 * 2, sticky=tk.W)
             self.status_values[name] = ttk.Label(status_frame, text="-", width=10)
-            self.status_values[name].grid(row=row, column=1, sticky=tk.E)
-        command_frame = ttk.LabelFrame(panel, text="Commands", padding=6)
-        command_frame.pack(fill=tk.X, pady=4)
-        buttons = ttk.Frame(command_frame)
-        buttons.pack(fill=tk.X)
+            self.status_values[name].grid(row=index % 4, column=index // 4 * 2 + 1, sticky=tk.W, padx=(6, 0))
+        buttons = ttk.Frame(panel) #Nam ngoai 2 trang lenh de luc nao cung bam duoc Stop
+        buttons.pack(fill=tk.X, pady=4)
         for column, command in enumerate(["RUN", "STOP", "CLEAR", "STATUS"]):
             ttk.Button(buttons, text=command.capitalize(), width=7, command=lambda command=command: self.send(command)).grid(row=0, column=column)
+        tabs = ttk.Notebook(panel) #Chia lenh thanh 2 trang de khung ben trai khong qua dai
+        tabs.pack(fill=tk.X, pady=4)
+        command_frame = ttk.Frame(tabs, padding=6)
+        tabs.add(command_frame, text="Commands")
+        monitoring_frame = ttk.Frame(tabs, padding=6)
+        tabs.add(monitoring_frame, text="Motor and microphone")
         self.setpoint_entry = self.add_command_row(command_frame, "Setpoint (mV)", ["1650"], "SET")
         self.gain_entries = self.add_command_row(command_frame, "Gains x1000 (P, I)", ["300", "30"], "GAIN")
         self.threshold_entries = self.add_command_row(command_frame, "Thresholds (high, low)", ["3200", "0"], "THRESHOLD")
@@ -230,6 +239,13 @@ class MonitorApplication(tk.Tk): #Cua so chinh
         self.benchmark_entry = self.add_command_row(command_frame, "Compare CPU, FIFO, DMA", ["500"], "BENCHMARK")
         self.stream_entries = self.add_command_row(command_frame, "Stream (channel, seconds)", ["1", "10"], "STREAM")
         self.reaction_entry = self.add_command_row(command_frame, "Reaction time (faults)", ["1000"], "REACTION")
+        self.mode_entry = self.add_command_row(monitoring_frame, "Hardware control (0, 1)", ["1"], "MODE")
+        self.monitor_entry = self.add_command_row(monitoring_frame, "Motor monitoring (0, 1)", ["1"], "MONITOR")
+        self.motor_entry = self.add_command_row(monitoring_frame, "Motor duty (0 to 800)", ["400"], "MOTOR")
+        self.current_entry = self.add_command_row(monitoring_frame, "Current limit (mA)", ["800"], "CURRENT")
+        self.tone_entries = self.add_command_row(monitoring_frame, "Tone (Hz, limit in mV)", ["1000", "300"], "TONE")
+        self.filter_entry = self.add_command_row(monitoring_frame, "Microphone filter (0, 1)", ["1"], "FILTER")
+        self.hang_entry = self.add_command_row(monitoring_frame, "Hang processor (seconds)", ["10"], "HANG")
         self.log_button = ttk.Button(panel, text="Start CSV logging", command=self.toggle_logging)
         self.log_button.pack(fill=tk.X, pady=4)
         message_frame = ttk.LabelFrame(panel, text="Messages", padding=6)
@@ -252,19 +268,25 @@ class MonitorApplication(tk.Tk): #Cua so chinh
 
     def build_plot(self): #Tao do thi ben phai: dien ap o tren, duty o duoi
         self.figure = Figure(figsize=(8, 6), dpi=100)
-        self.voltage_axis = self.figure.add_subplot(2, 1, 1)
-        self.duty_axis = self.figure.add_subplot(2, 1, 2, sharex=self.voltage_axis)
+        self.voltage_axis = self.figure.add_subplot(3, 1, 1)
+        self.duty_axis = self.figure.add_subplot(3, 1, 2, sharex=self.voltage_axis)
+        self.motor_axis = self.figure.add_subplot(3, 1, 3, sharex=self.voltage_axis)
         self.setpoint_line, = self.voltage_axis.plot([], [], label="Setpoint", linestyle="--")
         self.measured_line, = self.voltage_axis.plot([], [], label="Measured")
         self.duty_line, = self.duty_axis.plot([], [], label="Duty")
+        self.motor_duty_line, = self.duty_axis.plot([], [], label="Motor duty")
+        self.current_line, = self.motor_axis.plot([], [], label="Motor current (mA)")
+        self.tone_line, = self.motor_axis.plot([], [], label="Tone level (mV)")
         self.voltage_axis.set_ylabel("Voltage (mV)")
         self.voltage_axis.set_ylim(0, VOLTAGE_AXIS_MAXIMUM)
-        self.voltage_axis.legend(loc="upper left")
-        self.voltage_axis.grid(True)
         self.duty_axis.set_ylabel("Duty (per mille)")
-        self.duty_axis.set_xlabel("Time (s)")
         self.duty_axis.set_ylim(0, DUTY_AXIS_MAXIMUM)
-        self.duty_axis.grid(True)
+        self.motor_axis.set_ylabel("Motor, microphone")
+        self.motor_axis.set_ylim(0, MOTOR_AXIS_MAXIMUM)
+        self.motor_axis.set_xlabel("Time (s)")
+        for axis in (self.voltage_axis, self.duty_axis, self.motor_axis):
+            axis.legend(loc="upper left")
+            axis.grid(True)
         self.figure.tight_layout()
         self.canvas = FigureCanvasTkAgg(self.figure, master=self)
         self.toolbar = NavigationToolbar2Tk(self.canvas, self, pack_toolbar=False) #Thanh cong cu: Home, Back, Forward, Pan, Zoom, Save
@@ -302,7 +324,7 @@ class MonitorApplication(tk.Tk): #Cua so chinh
             self.add_message("Disconnected")
 
     def clear_data(self): #Xoa du lieu do thi
-        for data in (self.times, self.setpoints, self.measured, self.duties):
+        for data in (self.times, self.setpoints, self.measured, self.duties, self.monitor_times, self.motor_duties, self.currents, self.tone_levels):
             data.clear()
 
     def send(self, command): #Gui lenh neu dang ket noi
@@ -356,6 +378,18 @@ class MonitorApplication(tk.Tk): #Cua so chinh
             self.status_values["Duty (%)"].config(text=f"{duty / 10:.1f}")
             if self.log_writer is not None:
                 self.log_writer.writerow(fields[1:])
+        elif fields[0] == "MONITOR" and len(fields) == 5: #MONITOR,<timestamp>,<motor_duty>,<current>,<tone_level>
+            try:
+                timestamp, motor_duty, current, tone_level = (int(value) for value in fields[1:5])
+            except ValueError: #Dong bi loi, bo qua
+                return
+            self.monitor_times.append(timestamp / 1000)
+            self.motor_duties.append(motor_duty)
+            self.currents.append(current)
+            self.tone_levels.append(tone_level)
+            self.status_values["Motor duty (%)"].config(text=f"{motor_duty / 10:.1f}")
+            self.status_values["Motor current (mA)"].config(text=str(current))
+            self.status_values["Tone level (mV)"].config(text=str(tone_level))
         elif fields[0] == "SAMPLE": #Dem mau thay vi in tung dong
             self.sample_count += 1
         elif fields[0] == "CAPTURE":
@@ -436,6 +470,9 @@ class MonitorApplication(tk.Tk): #Cua so chinh
             self.setpoint_line.set_data(self.times, self.setpoints)
             self.measured_line.set_data(self.times, self.measured)
             self.duty_line.set_data(self.times, self.duties)
+            self.motor_duty_line.set_data(self.monitor_times, self.motor_duties)
+            self.current_line.set_data(self.monitor_times, self.currents)
+            self.tone_line.set_data(self.monitor_times, self.tone_levels)
             latest = self.times[-1]
             if not self.toolbar.mode: #Chi tu cuon theo thoi gian khi khong bat Zoom hay Pan
                 self.voltage_axis.set_xlim(max(0, latest - PLOT_WINDOW_SECONDS), max(PLOT_WINDOW_SECONDS, latest))
