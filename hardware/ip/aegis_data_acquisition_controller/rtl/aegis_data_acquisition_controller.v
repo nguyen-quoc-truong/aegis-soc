@@ -59,7 +59,7 @@ module aegis_data_acquisition_controller( //IP thu thap du lieu va dieu khien, g
     reg [4:0] interrupt_status; //INTERRUPT_STATUS
     reg dma_enable; //DMA_CONTROL bit 0: bat DMA
     reg [31:0] dma_base_address; //DMA_BASE_ADDRESS
-    reg [15:0] dma_length; //DMA_LENGTH
+    reg [23:0] dma_length; //DMA_LENGTH
     reg [15:0] pwm_period [0:3]; //PWM_PERIOD cua 4 kenh
     reg [15:0] pwm_duty [0:3]; //PWM_DUTY cua 4 kenh
 
@@ -93,7 +93,7 @@ module aegis_data_acquisition_controller( //IP thu thap du lieu va dieu khien, g
     wire [31:0] fault_time; //Thoi diem loi dau tien
     wire [11:0] fault_value; //Gia tri luc loi dau tien
     wire fault_event; //Xung bao bat dau loi
-    wire [15:0] dma_word_index; //Vi tri DMA sap ghi
+    wire [23:0] dma_word_index; //Vi tri DMA sap ghi
     wire dma_half_event; //Xung bao DMA ghi xong nua dau
     wire dma_full_event; //Xung bao DMA ghi xong nua sau
     wire [31:0] dma_lost_count; //So mau DMA lam mat
@@ -148,7 +148,7 @@ module aegis_data_acquisition_controller( //IP thu thap du lieu va dieu khien, g
             interrupt_enable <= 5'd0; //Mac dinh tat ngat
             dma_enable <= 1'b0; //Mac dinh tat DMA
             dma_base_address <= 32'd0; //Chua co vung nho
-            dma_length <= 16'd0; //Do dai 0 nen DMA khong ghi
+            dma_length <= 24'd0; //Do dai 0 nen DMA khong ghi
             for (index=0; index<4; index=index + 1) //Xoa cau hinh 4 kenh PWM
             begin
                 pwm_period[index] <= 16'd0; //Chu ky kenh index ve 0
@@ -203,7 +203,7 @@ module aegis_data_acquisition_controller( //IP thu thap du lieu va dieu khien, g
                     end
                     ADDRESS_DMA_LENGTH: //Dia chi 0x1A
                     begin
-                        dma_length <= iWriteData[15:0]; //Lay 16 bit thap
+                        dma_length <= iWriteData[23:0]; //Lay 24 bit thap
                     end
                     default: //Cac dia chi con lai
                     begin
@@ -450,8 +450,8 @@ module aegis_data_acquisition_controller( //IP thu thap du lieu va dieu khien, g
                 5'h17: oReadData <= {16'd0, pwm_duty[3]}; //PWM_DUTY_3
                 ADDRESS_DMA_CONTROL: oReadData <= {31'd0, dma_enable}; //Bit 0
                 ADDRESS_DMA_BASE_ADDRESS: oReadData <= dma_base_address; //Du 32 bit
-                ADDRESS_DMA_LENGTH: oReadData <= {16'd0, dma_length}; //16 bit thap
-                ADDRESS_DMA_WORD_INDEX: oReadData <= {16'd0, dma_word_index}; //16 bit thap
+                ADDRESS_DMA_LENGTH: oReadData <= {8'd0, dma_length}; //24 bit thap
+                ADDRESS_DMA_WORD_INDEX: oReadData <= {8'd0, dma_word_index}; //24 bit thap
                 ADDRESS_DMA_LOST_COUNT: oReadData <= dma_lost_count; //Du 32 bit
                 default: oReadData <= monitor_read_data; //Thanh ghi cua monitoring_unit, dia chi du tru doc ra 0
             endcase

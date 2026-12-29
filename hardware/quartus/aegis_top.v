@@ -13,15 +13,35 @@ module aegis_top( //Top-level cua project, noi he thong Nios II ra chan board DE
     output ADC_SCLK, //Chan SCK cua LTC2308
     output ADC_DIN, //Chan SDI cua LTC2308, du lieu cau hinh vao ADC
     input ADC_DOUT, //Chan SDO cua LTC2308, ket qua tu ADC ra
+    output DRAM_CLK, //Clock cua SDRAM, som hon clock he thong 3 ns
+    output DRAM_CKE, //Cho phep clock cua SDRAM
+    output [12:0] DRAM_ADDR, //Dia chi hang va cot
+    output [1:0] DRAM_BA, //Chon 1 trong 4 bank
+    inout [15:0] DRAM_DQ, //Du lieu 16 bit
+    output DRAM_LDQM, //Che byte thap
+    output DRAM_UDQM, //Che byte cao
+    output DRAM_CS_N, //Chon chip, muc thap
+    output DRAM_WE_N, //Lenh ghi, muc thap
+    output DRAM_CAS_N, //Lenh cot, muc thap
+    output DRAM_RAS_N, //Lenh hang, muc thap
     inout [5:0] GPIO //GPIO[3:0] la 4 kenh PWM, GPIO[4] la SCL, GPIO[5] la SDA cua I2C
 );
     wire i2c_clock_output_enable; //Bang 1 thi keo SCL xuong 0
     wire i2c_data_output_enable; //Bang 1 thi keo SDA xuong 0
+    wire system_clock; //Clock 50 MHz cho ca he thong, lay tu PLL
+    wire pll_locked; //Bang 1 khi clock tu PLL da on dinh
     assign GPIO[4] = i2c_clock_output_enable ? 1'b0 : 1'bz; //Open-drain: chi keo xuong 0, muc 1 do dien tro keo len tao ra
     assign GPIO[5] = i2c_data_output_enable ? 1'b0 : 1'bz; //Open-drain cho SDA
+    system_pll system_pll_instance( //Tao 2 clock 50 MHz lech pha nhau cho he thong va SDRAM
+        .refclk (CLOCK_50), //Clock tren board
+        .rst (1'b0), //Khong reset PLL
+        .outclk_0 (system_clock), //50 MHz, lech pha 0
+        .outclk_1 (DRAM_CLK), //50 MHz, som hon 3 ns
+        .locked (pll_locked) //Clock da on dinh
+    );
     aegis_system aegis_system_instance( //He thong Nios II tao boi Platform Designer
-        .clock_clk (CLOCK_50), //Clock 50 MHz
-        .reset_reset_n (KEY[0]), //KEY0 la nut reset
+        .clock_clk (system_clock), //Clock 50 MHz tu PLL
+        .reset_reset_n (KEY[0] && pll_locked), //KEY0 la nut reset, giu reset khi clock chua on dinh
         .led_export (LEDR), //LED do
         .switch_export (SW), //Cong tac gat
         .key_export (KEY[3:1]), //KEY3 den KEY1 cho firmware
@@ -31,6 +51,15 @@ module aegis_top( //Top-level cua project, noi he thong Nios II ra chan board DE
         .adc_sck (ADC_SCLK), //Ra chan SCK
         .adc_sdi (ADC_DIN), //Ra chan SDI
         .adc_sdo (ADC_DOUT), //Vao tu chan SDO
+        .sdram_addr (DRAM_ADDR), //Dia chi SDRAM
+        .sdram_ba (DRAM_BA), //Bank
+        .sdram_cas_n (DRAM_CAS_N), //Lenh cot
+        .sdram_cke (DRAM_CKE), //Cho phep clock
+        .sdram_cs_n (DRAM_CS_N), //Chon chip
+        .sdram_dq (DRAM_DQ), //Du lieu
+        .sdram_dqm ({DRAM_UDQM, DRAM_LDQM}), //Bit 1 byte cao, bit 0 byte thap
+        .sdram_ras_n (DRAM_RAS_N), //Lenh hang
+        .sdram_we_n (DRAM_WE_N), //Lenh ghi
         .i2c_scl_in (GPIO[4]), //Doc muc that tren SCL
         .i2c_sda_in (GPIO[5]), //Doc muc that tren SDA, gom ca bit ACK tu OLED
         .i2c_scl_oe (i2c_clock_output_enable), //IP yeu cau keo SCL xuong

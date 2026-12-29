@@ -270,6 +270,22 @@
          type = "String";
       }
    }
+   element sdram
+   {
+      datum _sortIndex
+      {
+         value = "14";
+         type = "int";
+      }
+   }
+   element sdram.s1
+   {
+      datum baseAddress
+      {
+         value = "67108864";
+         type = "String";
+      }
+   }
    element switch
    {
       datum _sortIndex
@@ -356,6 +372,7 @@
    type="conduit"
    dir="end" />
  <interface name="reset" internal="clock.clk_in_reset" type="reset" dir="end" />
+ <interface name="sdram" internal="sdram.wire" type="conduit" dir="end" />
  <interface
    name="switch"
    internal="switch.external_connection"
@@ -400,10 +417,10 @@
   <parameter name="customInstSlavesSystemInfo_nios_a" value="&lt;info/&gt;" />
   <parameter name="customInstSlavesSystemInfo_nios_b" value="&lt;info/&gt;" />
   <parameter name="customInstSlavesSystemInfo_nios_c" value="&lt;info/&gt;" />
-  <parameter name="dataAddrWidth" value="19" />
+  <parameter name="dataAddrWidth" value="27" />
   <parameter name="dataMasterHighPerformanceAddrWidth" value="1" />
   <parameter name="dataMasterHighPerformanceMapParam" value="" />
-  <parameter name="dataSlaveMapParam"><![CDATA[<address-map><slave name='onchip_memory.s1' start='0x20000' end='0x40000' type='altera_avalon_onchip_memory2.s1' /><slave name='sample_memory.s1' start='0x40000' end='0x48000' type='altera_avalon_onchip_memory2.s1' /><slave name='cpu.debug_mem_slave' start='0x48800' end='0x49000' type='altera_nios2_gen2.debug_mem_slave' /><slave name='data_acquisition_controller.avalon_slave' start='0x49000' end='0x49080' type='aegis_data_acquisition_controller.avalon_slave' /><slave name='i2c_master.csr' start='0x49080' end='0x490C0' type='altera_avalon_i2c.csr' /><slave name='control_timer.s1' start='0x490C0' end='0x490E0' type='altera_avalon_timer.s1' /><slave name='hex_high.s1' start='0x490E0' end='0x490F0' type='altera_avalon_pio.s1' /><slave name='hex_low.s1' start='0x490F0' end='0x49100' type='altera_avalon_pio.s1' /><slave name='key.s1' start='0x49100' end='0x49110' type='altera_avalon_pio.s1' /><slave name='switch.s1' start='0x49110' end='0x49120' type='altera_avalon_pio.s1' /><slave name='led.s1' start='0x49120' end='0x49130' type='altera_avalon_pio.s1' /><slave name='system_id.control_slave' start='0x49130' end='0x49138' type='altera_avalon_sysid_qsys.control_slave' /><slave name='jtag_uart.avalon_jtag_slave' start='0x49138' end='0x49140' type='altera_avalon_jtag_uart.avalon_jtag_slave' /></address-map>]]></parameter>
+  <parameter name="dataSlaveMapParam"><![CDATA[<address-map><slave name='onchip_memory.s1' start='0x20000' end='0x40000' type='altera_avalon_onchip_memory2.s1' /><slave name='sample_memory.s1' start='0x40000' end='0x48000' type='altera_avalon_onchip_memory2.s1' /><slave name='cpu.debug_mem_slave' start='0x48800' end='0x49000' type='altera_nios2_gen2.debug_mem_slave' /><slave name='data_acquisition_controller.avalon_slave' start='0x49000' end='0x49080' type='aegis_data_acquisition_controller.avalon_slave' /><slave name='i2c_master.csr' start='0x49080' end='0x490C0' type='altera_avalon_i2c.csr' /><slave name='control_timer.s1' start='0x490C0' end='0x490E0' type='altera_avalon_timer.s1' /><slave name='hex_high.s1' start='0x490E0' end='0x490F0' type='altera_avalon_pio.s1' /><slave name='hex_low.s1' start='0x490F0' end='0x49100' type='altera_avalon_pio.s1' /><slave name='key.s1' start='0x49100' end='0x49110' type='altera_avalon_pio.s1' /><slave name='switch.s1' start='0x49110' end='0x49120' type='altera_avalon_pio.s1' /><slave name='led.s1' start='0x49120' end='0x49130' type='altera_avalon_pio.s1' /><slave name='system_id.control_slave' start='0x49130' end='0x49138' type='altera_avalon_sysid_qsys.control_slave' /><slave name='jtag_uart.avalon_jtag_slave' start='0x49138' end='0x49140' type='altera_avalon_jtag_uart.avalon_jtag_slave' /><slave name='sdram.s1' start='0x4000000' end='0x8000000' type='altera_avalon_new_sdram_controller.s1' /></address-map>]]></parameter>
   <parameter name="data_master_high_performance_paddr_base" value="0" />
   <parameter name="data_master_high_performance_paddr_size" value="0" />
   <parameter name="data_master_paddr_base" value="0" />
@@ -710,6 +727,35 @@
   <parameter name="useShallowMemBlocks" value="false" />
   <parameter name="writable" value="true" />
  </module>
+ <module
+   name="sdram"
+   kind="altera_avalon_new_sdram_controller"
+   version="18.1"
+   enabled="1">
+  <parameter name="TAC" value="5.5" />
+  <parameter name="TMRD" value="3" />
+  <parameter name="TRCD" value="20.0" />
+  <parameter name="TRFC" value="70.0" />
+  <parameter name="TRP" value="20.0" />
+  <parameter name="TWR" value="14.0" />
+  <parameter name="casLatency" value="3" />
+  <parameter name="clockRate" value="50000000" />
+  <parameter name="columnWidth" value="10" />
+  <parameter name="componentName" value="$${FILENAME}_sdram" />
+  <parameter name="dataWidth" value="16" />
+  <parameter name="generateSimulationModel" value="false" />
+  <parameter name="initNOPDelay" value="0.0" />
+  <parameter name="initRefreshCommands" value="8" />
+  <parameter name="masteredTristateBridgeSlave" value="0" />
+  <parameter name="model">single_Micron_MT48LC4M32B2_7_chip</parameter>
+  <parameter name="numberOfBanks" value="4" />
+  <parameter name="numberOfChipSelects" value="1" />
+  <parameter name="pinsSharedViaTriState" value="false" />
+  <parameter name="powerUpDelay" value="200.0" />
+  <parameter name="refreshPeriod" value="7.8125" />
+  <parameter name="registerDataIn" value="true" />
+  <parameter name="rowWidth" value="13" />
+ </module>
  <module name="switch" kind="altera_avalon_pio" version="18.1" enabled="1">
   <parameter name="bitClearingEdgeCapReg" value="false" />
   <parameter name="bitModifyingOutReg" value="false" />
@@ -832,6 +878,11 @@
   <parameter name="baseAddress" value="0x00040000" />
   <parameter name="defaultConnection" value="false" />
  </connection>
+ <connection kind="avalon" version="18.1" start="cpu.data_master" end="sdram.s1">
+  <parameter name="arbitrationPriority" value="1" />
+  <parameter name="baseAddress" value="0x04000000" />
+  <parameter name="defaultConnection" value="false" />
+ </connection>
  <connection
    kind="avalon"
    version="18.1"
@@ -839,6 +890,15 @@
    end="sample_memory.s1">
   <parameter name="arbitrationPriority" value="1" />
   <parameter name="baseAddress" value="0x00040000" />
+  <parameter name="defaultConnection" value="false" />
+ </connection>
+ <connection
+   kind="avalon"
+   version="18.1"
+   start="data_acquisition_controller.dma_master"
+   end="sdram.s1">
+  <parameter name="arbitrationPriority" value="1" />
+  <parameter name="baseAddress" value="0x04000000" />
   <parameter name="defaultConnection" value="false" />
  </connection>
  <connection
@@ -868,6 +928,7 @@
  <connection kind="clock" version="18.1" start="clock.clk" end="hex_low.clk" />
  <connection kind="clock" version="18.1" start="clock.clk" end="hex_high.clk" />
  <connection kind="clock" version="18.1" start="clock.clk" end="system_id.clk" />
+ <connection kind="clock" version="18.1" start="clock.clk" end="sdram.clk" />
  <connection
    kind="clock"
    version="18.1"
@@ -949,6 +1010,7 @@
    version="18.1"
    start="clock.clk_reset"
    end="system_id.reset" />
+ <connection kind="reset" version="18.1" start="clock.clk_reset" end="sdram.reset" />
  <connection
    kind="reset"
    version="18.1"
@@ -1009,6 +1071,11 @@
    version="18.1"
    start="cpu.debug_reset_request"
    end="system_id.reset" />
+ <connection
+   kind="reset"
+   version="18.1"
+   start="cpu.debug_reset_request"
+   end="sdram.reset" />
  <connection
    kind="reset"
    version="18.1"

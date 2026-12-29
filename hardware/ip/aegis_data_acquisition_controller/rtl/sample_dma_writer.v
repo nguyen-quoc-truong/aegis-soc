@@ -4,7 +4,7 @@ module sample_dma_writer(
     input iReset_n, //Reset muc thap, bat dong bo
     input iEnable, //Bang 1: DMA chay, bang 0: dung va quay ve dau vung nho
     input [31:0] iBaseAddress, //Dia chi byte dau tien cua vung nho
-    input [15:0] iLengthWords, //Do dai vung nho tinh theo tu 32 bit, phai la so chan
+    input [23:0] iLengthWords, //Do dai vung nho tinh theo tu 32 bit, phai la so chan, 24 bit de dung duoc SDRAM 64 MB
     input iSampleValid, //Xung 1 chu ky: co mau ADC moi
     input [2:0] iSampleChannel, //Kenh cua mau
     input [11:0] iSample, //Gia tri cua mau
@@ -12,7 +12,7 @@ module sample_dma_writer(
     output reg oMasterWrite_n, //Avalon master: lenh ghi, muc thap
     output reg [31:0] oMasterWriteData, //Avalon master: du lieu ghi
     input iMasterWaitRequest, //Avalon master: bang 1 la bus dang ban, phai cho
-    output reg [15:0] oWordIndex, //Vi tri tu se ghi tiep theo
+    output reg [23:0] oWordIndex, //Vi tri tu se ghi tiep theo
     output reg oHalfEvent, //Xung 1 chu ky: vua ghi xong nua dau
     output reg oFullEvent, //Xung 1 chu ky: vua ghi xong nua sau
     output reg [31:0] oLostCount //Tong so mau bi mat tu luc reset
@@ -20,15 +20,15 @@ module sample_dma_writer(
     reg first_sample_valid; //Bang 1 khi da giu mau thu nhat, dang cho mau thu hai
     reg [15:0] first_sample; //Mau thu nhat da dong goi
 
-    wire running = iEnable && (iLengthWords != 16'd0); //Chi chay khi duoc bat va vung nho co do dai
+    wire running = iEnable && (iLengthWords != 24'd0); //Chi chay khi duoc bat va vung nho co do dai
     wire [15:0] packed_sample = {1'b0, iSampleChannel, iSample}; //16 bit: 1 bit trong, 3 bit kenh, 12 bit gia tri
     wire word_ready = running && iSampleValid && first_sample_valid; //Du 2 mau, co the ghi
     wire write_active = ~oMasterWrite_n; //Dang co lenh ghi tren bus
     wire write_done = write_active && !iMasterWaitRequest; //Bus nhan xong o chu ky nay
-    wire last_word = (oWordIndex == iLengthWords - 16'd1); //Tu cuoi cung cua vung nho
-    wire last_word_of_first_half = (oWordIndex == {1'b0, iLengthWords[15:1]} - 16'd1); //Tu cuoi cung cua nua dau
+    wire last_word = (oWordIndex == iLengthWords - 24'd1); //Tu cuoi cung cua vung nho
+    wire last_word_of_first_half = (oWordIndex == {1'b0, iLengthWords[23:1]} - 24'd1); //Tu cuoi cung cua nua dau
 
-    assign oMasterAddress = iBaseAddress + {14'd0, oWordIndex, 2'b00}; //Moi tu 4 byte nen nhan 4
+    assign oMasterAddress = iBaseAddress + {6'd0, oWordIndex, 2'b00}; //Moi tu 4 byte nen nhan 4
 
     always @(posedge iClock, negedge iReset_n) //Khoi 1: gom 2 mau thanh 1 tu
     begin
@@ -79,7 +79,7 @@ module sample_dma_writer(
     begin
         if (~iReset_n) //Reset: ve dau vung nho
         begin
-            oWordIndex <= 16'd0; //Tu dau tien
+            oWordIndex <= 24'd0; //Tu dau tien
             oHalfEvent <= 1'b0; //Khong co su kien
             oFullEvent <= 1'b0; //Khong co su kien
         end
@@ -89,11 +89,11 @@ module sample_dma_writer(
             oFullEvent <= write_done && last_word; //Vua ghi xong nua sau
             if (write_done) //Ghi xong 1 tu
             begin
-                oWordIndex <= last_word ? 16'd0 : oWordIndex + 16'd1; //Het vung nho thi quay ve dau
+                oWordIndex <= last_word ? 24'd0 : oWordIndex + 24'd1; //Het vung nho thi quay ve dau
             end
             else if (~running && ~write_active) //DMA dung va bus da ranh
             begin
-                oWordIndex <= 16'd0; //Lan chay sau ghi lai tu dau
+                oWordIndex <= 24'd0; //Lan chay sau ghi lai tu dau
             end
         end
     end

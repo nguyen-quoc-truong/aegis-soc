@@ -1,8 +1,15 @@
 create_clock -name CLOCK_50 -period 20.000 [get_ports CLOCK_50]
 create_clock -name altera_reserved_tck -period 33.333 [get_ports altera_reserved_tck]
-set_clock_groups -asynchronous -group [get_clocks CLOCK_50] -group [get_clocks altera_reserved_tck]
+derive_pll_clocks
+create_generated_clock -name DRAM_CLK -source [get_pins {system_pll_instance|system_pll_inst|altera_pll_i|general[1].gpll~PLL_OUTPUT_COUNTER|divclk}] [get_ports DRAM_CLK]
+set_clock_groups -asynchronous -group [get_clocks altera_reserved_tck]
 derive_clock_uncertainty
 set_false_path -from [get_ports {KEY[*] SW[*] ADC_DOUT GPIO[*]}]
 set_false_path -to [get_ports {LEDR[*] HEX0[*] HEX1[*] HEX2[*] HEX3[*] HEX4[*] HEX5[*] ADC_CONVST ADC_SCLK ADC_DIN GPIO[*]}]
 set_input_delay -clock altera_reserved_tck -clock_fall 3 [get_ports {altera_reserved_tdi altera_reserved_tms}]
 set_output_delay -clock altera_reserved_tck 3 [get_ports altera_reserved_tdo]
+set_input_delay -max -clock DRAM_CLK 5.9 [get_ports {DRAM_DQ[*]}]
+set_input_delay -min -clock DRAM_CLK 3.0 [get_ports {DRAM_DQ[*]}]
+set_multicycle_path -setup 2 -from [get_clocks DRAM_CLK] -to [get_clocks {system_pll_instance|system_pll_inst|altera_pll_i|general[0].gpll~PLL_OUTPUT_COUNTER|divclk}]
+set_output_delay -max -clock DRAM_CLK 1.6 [get_ports {DRAM_DQ[*] DRAM_ADDR[*] DRAM_BA[*] DRAM_LDQM DRAM_UDQM DRAM_CKE DRAM_CS_N DRAM_WE_N DRAM_CAS_N DRAM_RAS_N}]
+set_output_delay -min -clock DRAM_CLK -0.9 [get_ports {DRAM_DQ[*] DRAM_ADDR[*] DRAM_BA[*] DRAM_LDQM DRAM_UDQM DRAM_CKE DRAM_CS_N DRAM_WE_N DRAM_CAS_N DRAM_RAS_N}]
