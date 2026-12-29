@@ -51,6 +51,19 @@
 //Field helpers
 #define AEGIS_ADC_CONFIG_VALUE(channel,exponent) (((channel)&0x7)|(((exponent)&0x7)<<4))
 #define AEGIS_ADC_CONFIG_SCAN_VALUE(first_channel,second_channel,exponent) (AEGIS_ADC_CONFIG_VALUE(first_channel,exponent)|(1<<7)|(((second_channel)&0x7)<<8))
+#define AEGIS_ADC_CONFIG_TRIPLE_SCAN_VALUE(first_channel,second_channel,third_channel,exponent) (AEGIS_ADC_CONFIG_SCAN_VALUE(first_channel,second_channel,exponent)|(1<<11)|(((third_channel)&0x7)<<12))
+//Monitoring unit
+#define AEGIS_REGISTER_MONITOR 0x0F
+#define AEGIS_REGISTER_PI_SETPOINT 0x1D
+#define AEGIS_REGISTER_PI_GAINS 0x1E
+#define AEGIS_REGISTER_TONE_CONFIG 0x1F
+#define AEGIS_CONTROL_PI_ENABLE (1<<5)
+#define AEGIS_CONTROL_TONE_ENABLE (1<<6)
+#define AEGIS_CONTROL_CURRENT_ENABLE (1<<7)
+#define AEGIS_CONTROL_FILTER_ENABLE (1<<8)
+#define AEGIS_STATUS_FAULT_CONTROL (1<<10)
+#define AEGIS_STATUS_FAULT_TONE (1<<11)
+#define AEGIS_STATUS_FAULT_CURRENT (1<<12)
 #define AEGIS_SAMPLE_VALUE(word) ((word)&0xFFF)
 #define AEGIS_SAMPLE_CHANNEL(word) (((word)>>12)&0x7)
 //Register access

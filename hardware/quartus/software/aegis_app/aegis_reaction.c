@@ -1,6 +1,7 @@
 #include "aegis_driver.h" //Driver IP AEGIS
 #include "aegis_control.h" //control_start, control_is_running
 #include "aegis_fault.h" //fault_get_count, fault_get_reaction_nanoseconds
+#include "aegis_monitoring.h" //monitoring_restore_sampling
 #include "aegis_reaction.h" //Khai bao cua module nay
 
 #define REACTION_SAMPLE_DIVIDER 503 //So nguyen to, de thoi diem loi roi deu vao moi vi tri cua chu ky 1 ms
@@ -34,7 +35,7 @@ int reaction_measure(unsigned int count){
 			control_start();
 		}
 	}
-	aegis_set_sample_divider(AEGIS_DEFAULT_SAMPLE_DIVIDER);
+	monitoring_restore_sampling(); //Tra lai cau hinh binh thuong
 	return result;
 }
 

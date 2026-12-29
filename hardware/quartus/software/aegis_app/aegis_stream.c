@@ -1,7 +1,7 @@
 #include "system.h" //SAMPLE_MEMORY_BASE
 #include "io.h" //IORD_16DIRECT, IORD_32DIRECT
 #include "aegis_driver.h" //Driver IP AEGIS
-#include "aegis_control.h" //CONTROL_CHANNEL
+#include "aegis_monitoring.h" //Cau hinh ADC
 #include "aegis_stream.h" //Khai bao cua module nay
 
 #define STREAM_SETTLE_CYCLES 5000 //Cho 100 us de ket qua cua cau hinh cu ra het
@@ -29,8 +29,7 @@ static unsigned int half_flag(unsigned int half){ //Co ngat bao nua nay da ghi x
 void stream_start(unsigned int channel){
 	unsigned int start; //Thoi diem bat dau cho, chu ky clock
 	aegis_dma_stop(); //Chac chan DMA dang nghi
-	aegis_set_sample_divider(STREAM_SAMPLE_DIVIDER);
-	aegis_configure_scan(channel,AEGIS_DEFAULT_AVERAGE_EXPONENT); //Kenh 0 van cap cho vong dieu khien
+	monitoring_prepare_recording(channel); //Lay mau moi 6 us, kenh duoc chon duoc do moi 12 us
 	start = aegis_read_timestamp();
 	while(aegis_read_timestamp() - start<STREAM_SETTLE_CYCLES){
 	}
@@ -111,8 +110,7 @@ void stream_process_block(stream_block *block){
 
 void stream_stop(void){
 	aegis_dma_stop();
-	aegis_set_sample_divider(AEGIS_DEFAULT_SAMPLE_DIVIDER);
-	aegis_configure_adc(CONTROL_CHANNEL,AEGIS_DEFAULT_AVERAGE_EXPONENT);
+	monitoring_restore_sampling(); //Tra lai cau hinh binh thuong
 }
 
 unsigned int stream_get_overrun_count(void){

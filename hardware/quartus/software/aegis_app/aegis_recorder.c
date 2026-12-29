@@ -3,6 +3,7 @@
 #include "sys/alt_irq.h" //alt_irq_disable_all
 #include "aegis_driver.h" //Driver IP AEGIS
 #include "aegis_control.h" //control_get_milliseconds
+#include "aegis_monitoring.h" //Cau hinh ADC
 #include "aegis_recorder.h" //Khai bao cua module nay
 
 #define RECORDER_LENGTH_WORDS (SAMPLE_MEMORY_SPAN/4) //8192 tu, moi tu co 1 mau kenh 0 va 1 mau kenh duoc chon
@@ -27,8 +28,7 @@ int recorder_capture(unsigned int channel){
 	int result = 0; //0 la thanh cong
 	alt_irq_context context; //Trang thai ngat truoc khi tat
 	aegis_dma_stop(); //Chac chan DMA dang nghi
-	aegis_set_sample_divider(RECORDER_SAMPLE_DIVIDER); //Lay mau nhanh hon vi chia cho 2 kenh
-	aegis_configure_scan(channel,AEGIS_DEFAULT_AVERAGE_EXPONENT); //Kenh 0 van cap cho vong dieu khien
+	monitoring_prepare_recording(channel); //Lay mau moi 6 us, kenh duoc chon duoc do moi 12 us
 	wait_milliseconds(RECORDER_SETTLE_MILLISECONDS);
 	lost_before = aegis_dma_lost_count();
 	aegis_clear_interrupts(AEGIS_INTERRUPT_DMA_FULL); //Xoa co cu
@@ -47,8 +47,7 @@ int recorder_capture(unsigned int channel){
 	lost_count = aegis_dma_lost_count() - lost_before;
 	first_word = write_index + RECORDER_SKIPPED_WORDS; //Du lieu cu nhat nam ngay sau vi tri DMA vua ghi
 	recorded_channel = channel;
-	aegis_set_sample_divider(AEGIS_DEFAULT_SAMPLE_DIVIDER); //Tra lai cau hinh binh thuong
-	aegis_configure_adc(CONTROL_CHANNEL,AEGIS_DEFAULT_AVERAGE_EXPONENT);
+	monitoring_restore_sampling(); //Tra lai cau hinh binh thuong
 	return result;
 }
 

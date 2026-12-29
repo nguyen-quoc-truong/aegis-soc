@@ -4,6 +4,7 @@
 #include "aegis_driver.h" //Driver IP AEGIS
 #include "aegis_control.h" //control_get_milliseconds
 #include "aegis_fault.h" //fault_attach_interrupt
+#include "aegis_monitoring.h" //monitoring_restore_sampling
 #include "aegis_benchmark.h" //Khai bao cua module nay
 
 #define BENCHMARK_DURATION_CYCLES 2500000 //Moi cach do trong 50 ms
@@ -124,8 +125,7 @@ void benchmark_run(unsigned int divider,benchmark_result *results){
 	results[BENCHMARK_METHOD_DMA].missed_control_count = missed_control_count;
 	aegis_dma_stop();
 
-	aegis_set_sample_divider(AEGIS_DEFAULT_SAMPLE_DIVIDER); //Tra lai cau hinh binh thuong
-	aegis_configure_adc(CONTROL_CHANNEL,AEGIS_DEFAULT_AVERAGE_EXPONENT);
+	monitoring_restore_sampling(); //Tra lai cau hinh binh thuong
 	aegis_enable(AEGIS_CONTROL_ADC_ENABLE);
 	fault_attach_interrupt(); //Tra IRQ 0 lai cho module loi
 }

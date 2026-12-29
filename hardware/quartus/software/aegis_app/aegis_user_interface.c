@@ -3,6 +3,7 @@
 #include "altera_avalon_pio_regs.h" //Macro thanh ghi PIO
 #include "aegis_driver.h" //Driver IP AEGIS
 #include "aegis_control.h" //Vong dieu khien PI
+#include "aegis_monitoring.h" //monitoring_motor_is_on
 #include "aegis_user_interface.h" //Khai bao cua module nay
 
 #define KEY_SETPOINT_UP 0x1 //KEY1: tang diem dat
@@ -15,6 +16,9 @@
 #define LED_FAULT_HIGH 0x004 //LEDR2: vuot nguong tren
 #define LED_FAULT_LOW 0x008 //LEDR3: duoi nguong duoi
 #define LED_FAULT_SOFTWARE 0x010 //LEDR4: loi phan mem
+#define LED_FAULT_CONTROL 0x020 //LEDR5: mat dieu khien
+#define LED_FAULT_TONE 0x040 //LEDR6: nghe thay am bat thuong
+#define LED_FAULT_CURRENT 0x080 //LEDR7: dong co qua dong
 #define LED_SHOW_SETPOINT 0x200 //LEDR9: HEX dang hien diem dat
 #define HEX_LOW_BLANK 0x0FFFFFFF //Tat HEX0 den HEX3
 #define HEX_HIGH_BLANK 0x3FFF //Tat HEX4 va HEX5
@@ -62,7 +66,7 @@ static void handle_keys(unsigned int keys){ //Thuc hien chuc nang cua cac nut da
 			control_stop();
 			aegis_clear_fault();
 		}
-		else if(control_is_running()){ //Dang chay: dung
+		else if(control_is_running() || monitoring_motor_is_on()){ //Dang chay: dung ca vong dieu khien va dong co
 			control_stop();
 		}
 		else{ //Dang dung: chay
@@ -95,6 +99,15 @@ static void refresh_outputs(void){ //Cap nhat HEX va LED theo trang thai hien ta
 	}
 	if(status&AEGIS_STATUS_FAULT_SOFTWARE){
 		leds |= LED_FAULT_SOFTWARE;
+	}
+	if(status&AEGIS_STATUS_FAULT_CONTROL){
+		leds |= LED_FAULT_CONTROL;
+	}
+	if(status&AEGIS_STATUS_FAULT_TONE){
+		leds |= LED_FAULT_TONE;
+	}
+	if(status&AEGIS_STATUS_FAULT_CURRENT){
+		leds |= LED_FAULT_CURRENT;
 	}
 	IOWR_ALTERA_AVALON_PIO_DATA(LED_BASE,leds); //Ghi ra 10 LED
 }

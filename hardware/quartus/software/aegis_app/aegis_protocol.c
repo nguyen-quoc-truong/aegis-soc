@@ -10,6 +10,7 @@
 #include "aegis_benchmark.h" //So sanh CPU, FIFO va DMA
 #include "aegis_stream.h" //Hai vung nho luan phien
 #include "aegis_reaction.h" //Do thoi gian phan ung nhieu lan
+#include "aegis_monitoring.h" //Dong co, micro, dong dien
 #include "aegis_protocol.h" //Khai bao cua module nay
 
 #define PROTOCOL_FIELD_COUNT 4 //Ten lenh va toi da 3 tham so
@@ -26,6 +27,7 @@ static unsigned int telemetry_rate = PROTOCOL_DEFAULT_RATE; //So dong TELEMETRY 
 static unsigned int last_telemetry_time = 0; //Thoi diem gui TELEMETRY gan nhat, ms
 static int fault_reported = 0; //1 khi da gui dong FAULT cho loi hien tai
 static unsigned int unread_data = 0; //Ky tu nhan duoc trong luc STREAM, cho protocol_poll xu ly
+static int monitor_pending = 0; //1 khi con no 1 dong MONITOR sau dong TELEMETRY
 
 static void print_hexadecimal(unsigned int value){ //In 8 chu so hex viet hoa, alt_printf chi in chu thuong
 	int shift; //Vi tri 4 bit dang in
@@ -50,6 +52,15 @@ static const char *fault_source_name(unsigned int source){ //Doi bit nguon loi t
 	}
 	if(source&AEGIS_STATUS_FAULT_SOFTWARE){
 		return "SOFTWARE";
+	}
+	if(source&AEGIS_STATUS_FAULT_CONTROL){ //Dut day hoac mat dieu khien
+		return "CONTROL";
+	}
+	if(source&AEGIS_STATUS_FAULT_TONE){ //Micro nghe thay am can tim
+		return "TONE";
+	}
+	if(source&AEGIS_STATUS_FAULT_CURRENT){ //Dong co qua dong
+		return "CURRENT";
 	}
 	return "NONE";
 }
@@ -97,6 +108,18 @@ static void send_telemetry(void){ //Gui TELEMETRY,<time>,<setpoint>,<measured>,<
 	alt_putstr(state_name()); //STOP, RUN hoac FAULT
 	alt_putchar(',');
 	alt_putstr(fault_source_name(aegis_read_status()&AEGIS_FAULT_SOURCE_MASK)); //Nguon loi
+	alt_putchar('\n');
+}
+
+static void send_monitor(void){ //Gui MONITOR,<time>,<motor_duty>,<current>,<tone_level>
+	alt_putstr("MONITOR,");
+	print_decimal(control_get_milliseconds()); //Thoi gian, ms
+	alt_putchar(',');
+	print_decimal(monitoring_get_motor_duty()); //Duty dong co, phan nghin
+	alt_putchar(',');
+	print_decimal(monitoring_get_current()); //Dong dien dong co, mA
+	alt_putchar(',');
+	print_decimal(monitoring_get_tone_level()); //Bien do am can tim, mV
 	alt_putchar('\n');
 }
 
@@ -154,7 +177,7 @@ static void run_capture(unsigned int new_setpoint){ //Doi diem dat va gui 256 gi
 	alt_putchar(',');
 	print_decimal(new_setpoint); //Diem dat moi, mV
 	alt_putchar(',');
-	print_decimal(PROTOCOL_CAPTURE_PERIOD_NANOSECONDS); //Khoang cach giua 2 mau, ns
+	print_decimal(monitoring_get_average_period()); //Khoang cach giua 2 mau, ns
 	alt_putchar(',');
 	print_decimal(count); //So mau se gui
 	alt_putchar('\n');
@@ -429,7 +452,7 @@ static void execute_line(void){ //Tach cac truong trong bo dem line va thuc hien
 		else if(numbers[1]<BENCHMARK_DIVIDER_MINIMUM || numbers[1]>BENCHMARK_DIVIDER_MAXIMUM){
 			send_error("OUT_OF_RANGE",fields[0]);
 		}
-		else if(control_is_running()){ //Phep do lam tre vong dieu khien nen chi cho do khi dang dung
+		else if(control_is_running() || monitoring_motor_is_on()){ //Phep do lam tre vong dieu khien nen chi cho do khi dang dung
 			send_error("NOT_ALLOWED",fields[0]);
 		}
 		else{
@@ -443,6 +466,9 @@ static void execute_line(void){ //Tach cac truong trong bo dem line va thuc hien
 		else if(numbers[1]>STREAM_CHANNEL_MAXIMUM || numbers[2]==0 || numbers[2]>PROTOCOL_STREAM_SECONDS_MAXIMUM){
 			send_error("OUT_OF_RANGE",fields[0]);
 		}
+		else if(monitoring_motor_is_on() && numbers[1]!=MONITORING_MICROPHONE_CHANNEL){ //Ghi kenh khac thi khong do duoc dong dien
+			send_error("NOT_ALLOWED",fields[0]);
+		}
 		else{
 			run_stream(numbers[1],numbers[2]); //Tra loi bang khoi STREAM
 		}
@@ -454,11 +480,107 @@ static void execute_line(void){ //Tach cac truong trong bo dem line va thuc hien
 		else if(numbers[1]==0 || numbers[1]>REACTION_COUNT_MAXIMUM){
 			send_error("OUT_OF_RANGE",fields[0]);
 		}
-		else if(aegis_is_fault()){ //Dang co loi that, phai xoa truoc
+		else if(aegis_is_fault() || monitoring_motor_is_on()){ //Dang co loi that hoac dong co dang chay
 			send_error("NOT_ALLOWED",fields[0]);
 		}
 		else{
 			run_reaction(numbers[1]); //Tra loi bang khoi REACTION
+		}
+	}
+	else if(strcmp(fields[0],"MODE")==0){ //MODE,<0|1>: 0 la PI phan mem, 1 la PI phan cung
+		if(field_count!=2){
+			send_error("BAD_ARGUMENT",fields[0]);
+		}
+		else if(numbers[1]>1){
+			send_error("OUT_OF_RANGE",fields[0]);
+		}
+		else if(control_set_hardware_mode(numbers[1])!=0){ //Phai STOP truoc khi doi
+			send_error("NOT_ALLOWED",fields[0]);
+		}
+		else{
+			send_ok(fields[0]);
+		}
+	}
+	else if(strcmp(fields[0],"MONITOR")==0){ //MONITOR,<0|1>: tat hoac bat doc micro va dong dien
+		if(field_count!=2){
+			send_error("BAD_ARGUMENT",fields[0]);
+		}
+		else if(numbers[1]>1){
+			send_error("OUT_OF_RANGE",fields[0]);
+		}
+		else if(monitoring_motor_is_on()){ //Dong co dang chay thi khong do duoc muc 0 A
+			send_error("NOT_ALLOWED",fields[0]);
+		}
+		else{
+			if(numbers[1]){
+				monitoring_start();
+			}
+			else{
+				monitoring_stop();
+			}
+			send_ok(fields[0]);
+		}
+	}
+	else if(strcmp(fields[0],"MOTOR")==0){ //MOTOR,<duty>: duty dong co, phan nghin
+		if(field_count!=2){
+			send_error("BAD_ARGUMENT",fields[0]);
+		}
+		else if(numbers[1]>MONITORING_MOTOR_DUTY_MAXIMUM){
+			send_error("OUT_OF_RANGE",fields[0]);
+		}
+		else if(monitoring_set_motor_duty(numbers[1])!=0){ //Dang loi hoac chua MONITOR,1
+			send_error("NOT_ALLOWED",fields[0]);
+		}
+		else{
+			send_ok(fields[0]);
+		}
+	}
+	else if(strcmp(fields[0],"CURRENT")==0){ //CURRENT,<mA>: gioi han dong dien dong co
+		if(field_count!=2){
+			send_error("BAD_ARGUMENT",fields[0]);
+		}
+		else if(numbers[1]<MONITORING_CURRENT_LIMIT_MINIMUM || numbers[1]>MONITORING_CURRENT_LIMIT_MAXIMUM){
+			send_error("OUT_OF_RANGE",fields[0]);
+		}
+		else{
+			monitoring_set_current_limit(numbers[1]);
+			send_ok(fields[0]);
+		}
+	}
+	else if(strcmp(fields[0],"TONE")==0){ //TONE,<Hz>,<mV>: tan so can tim va nguong bao loi, nguong 0 la chi do
+		if(field_count!=3){
+			send_error("BAD_ARGUMENT",fields[0]);
+		}
+		else if(numbers[1]<MONITORING_TONE_FREQUENCY_MINIMUM || numbers[1]>MONITORING_TONE_FREQUENCY_MAXIMUM || numbers[2]>MONITORING_TONE_THRESHOLD_MAXIMUM){
+			send_error("OUT_OF_RANGE",fields[0]);
+		}
+		else{
+			monitoring_set_tone(numbers[1],numbers[2]);
+			send_ok(fields[0]);
+		}
+	}
+	else if(strcmp(fields[0],"FILTER")==0){ //FILTER,<0|1>: tat hoac bat bo loc FIR cua micro
+		if(field_count!=2){
+			send_error("BAD_ARGUMENT",fields[0]);
+		}
+		else if(numbers[1]>1){
+			send_error("OUT_OF_RANGE",fields[0]);
+		}
+		else{
+			monitoring_set_filter(numbers[1]);
+			send_ok(fields[0]);
+		}
+	}
+	else if(strcmp(fields[0],"HANG")==0){ //HANG,<seconds>: gia lap CPU treo
+		if(field_count!=2){
+			send_error("BAD_ARGUMENT",fields[0]);
+		}
+		else if(numbers[1]==0 || numbers[1]>MONITORING_HANG_SECONDS_MAXIMUM){
+			send_error("OUT_OF_RANGE",fields[0]);
+		}
+		else{
+			send_ok(fields[0]); //Tra loi truoc, vi luc treo khong gui duoc gi
+			monitoring_hang(numbers[1]);
 		}
 	}
 	else{ //Lenh khong co trong giao thuc
@@ -526,6 +648,11 @@ void protocol_poll(void){
 		last_telemetry_time = now;
 		if(output_has_space()){ //Khong co terminal thi bo qua dong nay, khong cho
 			send_telemetry();
+			monitor_pending = monitoring_is_active(); //Dang giam sat thi gui them 1 dong MONITOR
 		}
+	}
+	if(monitor_pending && output_has_space()){ //Cho dong TELEMETRY gui xong moi gui tiep
+		send_monitor();
+		monitor_pending = 0;
 	}
 }

@@ -11,7 +11,7 @@
 #define AEGIS_CLOCK_CYCLES_PER_MILLISECOND 50000 //Clock 50 MHz, dung de doi FAULT_TIME ra ms
 #define AEGIS_NANOSECONDS_PER_CYCLE 20 //Clock 50 MHz
 #define AEGIS_FIFO_DEPTH 256 //So phan tu cua FIFO trong IP
-#define AEGIS_FAULT_SOURCE_MASK (AEGIS_STATUS_FAULT_HIGH|AEGIS_STATUS_FAULT_LOW|AEGIS_STATUS_FAULT_SOFTWARE) //3 bit nguon loi trong STATUS
+#define AEGIS_FAULT_SOURCE_MASK (AEGIS_STATUS_FAULT_HIGH|AEGIS_STATUS_FAULT_LOW|AEGIS_STATUS_FAULT_SOFTWARE|AEGIS_STATUS_FAULT_CONTROL|AEGIS_STATUS_FAULT_TONE|AEGIS_STATUS_FAULT_CURRENT) //6 bit nguon loi trong STATUS
 
 typedef struct{ //Thong tin loi dau tien do IP chot lai
 	unsigned int time; //FAULT_TIME, tinh bang chu ky clock tu luc reset
@@ -47,5 +47,13 @@ void aegis_enable_interrupts(unsigned int mask); //Ghi INTERRUPT_ENABLE
 unsigned int aegis_read_interrupt_status(void); //Doc INTERRUPT_STATUS
 void aegis_clear_interrupts(unsigned int mask); //Ghi 1 vao INTERRUPT_STATUS de xoa
 unsigned int aegis_read_timestamp(void); //Doc bo dem thoi gian cua IP, chu ky clock
+void aegis_configure_triple_scan(unsigned int second_channel,unsigned int third_channel,unsigned int exponent); //Doc theo thu tu 0, kenh hai, kenh ba, kenh hai
+unsigned int aegis_read_pwm_duty(unsigned int channel); //Doc duty dang dung, kenh 0 tra ve duty cua PI phan cung neu dang bat
+void aegis_set_pi_setpoint(unsigned int setpoint); //Diem dat cua PI phan cung, mV
+void aegis_set_pi_gains(unsigned int proportional,unsigned int integral); //He so cua PI phan cung, nhan 1000 giong PI phan mem
+void aegis_set_current_limit(unsigned int level); //Gioi han dong dien, tinh bang mV cua cam bien
+void aegis_set_tone(unsigned int coefficient,unsigned int threshold); //He so tan so va nguong bien do cua bo nhan ra am
+unsigned int aegis_read_current_level(void); //Dien ap trung binh cua cam bien dong, mV
+unsigned int aegis_read_tone_level(void); //Bien do cua tan so can tim, mV
 
 #endif

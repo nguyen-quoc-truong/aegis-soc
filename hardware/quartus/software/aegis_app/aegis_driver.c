@@ -1,16 +1,26 @@
 #include "system.h" //DATA_ACQUISITION_CONTROLLER_BASE
+#include "sys/alt_irq.h" //alt_irq_disable_all
 #include "aegis_driver.h" //Khai bao ham cua driver
 
 #define AEGIS_BASE DATA_ACQUISITION_CONTROLLER_BASE //Dia chi IP AEGIS
-#define AEGIS_ENABLE_MASK (AEGIS_CONTROL_ADC_ENABLE|AEGIS_CONTROL_PWM_ENABLE|AEGIS_CONTROL_FAILSAFE_ENABLE) //3 bit bat tat giu gia tri trong CONTROL
+#define AEGIS_ENABLE_MASK (AEGIS_CONTROL_ADC_ENABLE|AEGIS_CONTROL_PWM_ENABLE|AEGIS_CONTROL_FAILSAFE_ENABLE|AEGIS_CONTROL_PI_ENABLE|AEGIS_CONTROL_TONE_ENABLE|AEGIS_CONTROL_CURRENT_ENABLE|AEGIS_CONTROL_FILTER_ENABLE) //7 bit bat tat giu gia tri trong CONTROL
+#define AEGIS_FIRMWARE_GAIN_SCALE 1000 //He so trong firmware nhan 1000
+#define AEGIS_HARDWARE_GAIN_SCALE 1024 //He so trong phan cung nhan 1024
+#define AEGIS_HARDWARE_GAIN_MAXIMUM 65535 //He so trong phan cung co 16 bit
 #define AEGIS_INTERRUPT_ALL (AEGIS_INTERRUPT_NEW_AVERAGE|AEGIS_INTERRUPT_FIFO_HALF_FULL|AEGIS_INTERRUPT_FAULT|AEGIS_INTERRUPT_DMA_HALF|AEGIS_INTERRUPT_DMA_FULL) //Ca 5 nguon ngat
 
-static unsigned int read_enable_flags(void){ //Doc 3 bit bat tat hien tai trong CONTROL
+static unsigned int read_enable_flags(void){ //Doc 7 bit bat tat hien tai trong CONTROL
 	return AEGIS_READ(AEGIS_BASE,AEGIS_REGISTER_CONTROL)&AEGIS_ENABLE_MASK;
 }
 
-static void write_control(unsigned int enable_flags,unsigned int pulse_flags){ //Ghi CONTROL: 3 bit bat tat cong them bit xung tu xoa
+static void write_control(unsigned int enable_flags,unsigned int pulse_flags){ //Ghi CONTROL: 7 bit bat tat cong them bit xung tu xoa
 	AEGIS_WRITE(AEGIS_BASE,AEGIS_REGISTER_CONTROL,(enable_flags&AEGIS_ENABLE_MASK)|pulse_flags);
+}
+
+static void change_control(unsigned int set_flags,unsigned int clear_flags,unsigned int pulse_flags){ //Doc CONTROL, doi vai bit roi ghi lai
+	alt_irq_context context = alt_irq_disable_all(); //Ngat loi cung ghi CONTROL, neu chen vao giua thi bit no vua tat se bi bat lai
+	write_control((read_enable_flags()|set_flags)&~clear_flags,pulse_flags);
+	alt_irq_enable_all(context);
 }
 
 void aegis_initialize(void){
@@ -32,11 +42,11 @@ void aegis_initialize(void){
 }
 
 void aegis_enable(unsigned int flags){
-	write_control(read_enable_flags()|flags,0); //Giu bit dang bat, them bit moi
+	change_control(flags,0,0); //Giu bit dang bat, them bit moi
 }
 
 void aegis_disable(unsigned int flags){
-	write_control(read_enable_flags()&~flags,0); //Giu bit dang bat, bo bit can tat
+	change_control(0,flags,0); //Giu bit dang bat, bo bit can tat
 }
 
 void aegis_configure_adc(unsigned int channel,unsigned int exponent){
@@ -134,11 +144,11 @@ void aegis_read_fault_log(aegis_fault_log *log){
 }
 
 void aegis_raise_software_fault(void){
-	write_control(read_enable_flags(),AEGIS_CONTROL_SOFTWARE_FAULT); //Giu bit bat tat, them xung loi
+	change_control(0,0,AEGIS_CONTROL_SOFTWARE_FAULT); //Giu bit bat tat, them xung loi
 }
 
 void aegis_clear_fault(void){
-	write_control(read_enable_flags(),AEGIS_CONTROL_FAULT_CLEAR); //Giu bit bat tat, them xung xoa loi
+	change_control(0,0,AEGIS_CONTROL_FAULT_CLEAR); //Giu bit bat tat, them xung xoa loi
 }
 
 void aegis_enable_interrupts(unsigned int mask){
@@ -155,4 +165,46 @@ void aegis_clear_interrupts(unsigned int mask){
 
 unsigned int aegis_read_timestamp(void){
 	return AEGIS_READ(AEGIS_BASE,AEGIS_REGISTER_TIMESTAMP);
+}
+
+void aegis_configure_triple_scan(unsigned int second_channel,unsigned int third_channel,unsigned int exponent){
+	AEGIS_WRITE(AEGIS_BASE,AEGIS_REGISTER_ADC_CONFIG,AEGIS_ADC_CONFIG_TRIPLE_SCAN_VALUE(0,second_channel,third_channel,exponent)); //Kenh hai duoc do nhieu gap doi 2 kenh kia
+}
+
+unsigned int aegis_read_pwm_duty(unsigned int channel){
+	return AEGIS_READ(AEGIS_BASE,AEGIS_REGISTER_PWM_DUTY(channel));
+}
+
+void aegis_set_pi_setpoint(unsigned int setpoint){
+	unsigned int word = AEGIS_READ(AEGIS_BASE,AEGIS_REGISTER_PI_SETPOINT); //Bit 27:16 la gioi han dong dien, phai giu nguyen
+	AEGIS_WRITE(AEGIS_BASE,AEGIS_REGISTER_PI_SETPOINT,(word&0x0FFF0000)|(setpoint&0xFFF));
+}
+
+static unsigned int convert_gain(unsigned int gain){ //Doi he so nhan 1000 sang nhan 1024, co lam tron
+	unsigned int result = (gain*AEGIS_HARDWARE_GAIN_SCALE + AEGIS_FIRMWARE_GAIN_SCALE/2)/AEGIS_FIRMWARE_GAIN_SCALE;
+	if(result>AEGIS_HARDWARE_GAIN_MAXIMUM){ //Phan cung chi co 16 bit
+		result = AEGIS_HARDWARE_GAIN_MAXIMUM;
+	}
+	return result;
+}
+
+void aegis_set_pi_gains(unsigned int proportional,unsigned int integral){
+	AEGIS_WRITE(AEGIS_BASE,AEGIS_REGISTER_PI_GAINS,(convert_gain(integral)<<16)|convert_gain(proportional)); //Bit 31:16 Ki, bit 15:0 Kp
+}
+
+void aegis_set_current_limit(unsigned int level){
+	unsigned int word = AEGIS_READ(AEGIS_BASE,AEGIS_REGISTER_PI_SETPOINT); //Bit 11:0 la diem dat, phai giu nguyen
+	AEGIS_WRITE(AEGIS_BASE,AEGIS_REGISTER_PI_SETPOINT,(word&0xFFF)|((level&0xFFF)<<16));
+}
+
+void aegis_set_tone(unsigned int coefficient,unsigned int threshold){
+	AEGIS_WRITE(AEGIS_BASE,AEGIS_REGISTER_TONE_CONFIG,(threshold<<16)|(coefficient&0xFFFF)); //Bit 31:16 nguong, bit 15:0 he so
+}
+
+unsigned int aegis_read_current_level(void){
+	return (AEGIS_READ(AEGIS_BASE,AEGIS_REGISTER_MONITOR)>>16)&0xFFF; //Bit 27:16
+}
+
+unsigned int aegis_read_tone_level(void){
+	return AEGIS_READ(AEGIS_BASE,AEGIS_REGISTER_MONITOR)&0xFFFF; //Bit 15:0
 }

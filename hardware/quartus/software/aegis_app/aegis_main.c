@@ -7,6 +7,7 @@
 #include "aegis_oled.h" //Man hinh OLED
 #include "aegis_user_interface.h" //Nut nhan, HEX, LED
 #include "aegis_board_test.h" //Chuong trinh thu board
+#include "aegis_monitoring.h" //Dong co, micro, dong dien
 
 #define BOARD_TEST_SWITCH 0x200 //SW9 bat luc khoi dong thi chay chuong trinh thu board
 #define CONTROL_ENABLE_FLAGS (AEGIS_CONTROL_ADC_ENABLE|AEGIS_CONTROL_PWM_ENABLE|AEGIS_CONTROL_FAILSAFE_ENABLE) //Bat ADC, PWM, fail-safe
@@ -53,6 +54,15 @@ static void display_update(void){ //Cap nhat cac gia tri thay doi
 	else if(source&AEGIS_STATUS_FAULT_SOFTWARE){
 		oled_print(6,DISPLAY_VALUE_COLUMN,"SOFTWARE");
 	}
+	else if(source&AEGIS_STATUS_FAULT_CONTROL){
+		oled_print(6,DISPLAY_VALUE_COLUMN,"CONTROL ");
+	}
+	else if(source&AEGIS_STATUS_FAULT_TONE){
+		oled_print(6,DISPLAY_VALUE_COLUMN,"TONE    ");
+	}
+	else if(source&AEGIS_STATUS_FAULT_CURRENT){
+		oled_print(6,DISPLAY_VALUE_COLUMN,"CURRENT ");
+	}
 	else{
 		oled_print(6,DISPLAY_VALUE_COLUMN,"NONE    ");
 	}
@@ -69,6 +79,7 @@ int main(){
 	aegis_enable(CONTROL_ENABLE_FLAGS); //Bat ADC, PWM, fail-safe
 	control_initialize(); //Dang ky ngat va chay timer 1 ms
 	fault_initialize(); //Nguong an toan mac dinh va ngat loi IRQ 0
+	monitoring_initialize(); //Dong co dung, cac tinh nang moi deu tat
 	protocol_initialize(); //Gui dong INFO, he thong o trang thai STOP cho lenh RUN
 	user_interface_initialize(); //Tat HEX, LED va bat ngat nut nhan
 	display_present = (oled_initialize()==0); //Khong co man hinh thi firmware van chay

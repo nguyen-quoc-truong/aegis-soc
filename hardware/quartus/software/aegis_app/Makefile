@@ -154,6 +154,7 @@ C_SRCS += aegis_recorder.c
 C_SRCS += aegis_benchmark.c
 C_SRCS += aegis_stream.c
 C_SRCS += aegis_reaction.c
+C_SRCS += aegis_monitoring.c
 CXX_SRCS :=
 ASM_SRCS :=
 

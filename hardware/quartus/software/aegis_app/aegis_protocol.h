@@ -2,7 +2,7 @@
 #define AEGIS_PROTOCOL_H
 
 #define PROTOCOL_FIRMWARE_NAME "AEGIS" //Ten firmware trong dong INFO
-#define PROTOCOL_FIRMWARE_VERSION "0.3.0" //Phien ban firmware trong dong INFO
+#define PROTOCOL_FIRMWARE_VERSION "0.4.0" //Phien ban firmware trong dong INFO
 #define PROTOCOL_LINE_LENGTH 64 //Do dai toi da 1 dong, tinh ca ky tu ket thuc
 #define PROTOCOL_DEFAULT_RATE 20 //So dong TELEMETRY moi giay
 #define PROTOCOL_RATE_MINIMUM 1 //Toc do nho nhat cua lenh RATE
