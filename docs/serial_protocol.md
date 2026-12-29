@@ -168,6 +168,19 @@ STREAM_END,<blocks>,<overruns>,<lost>
 
 The signal frequency is the difference of `crossings` divided by the difference of `position` times `sample_period`. The control loop and the hardware fail-safe keep running; TELEMETRY and FAULT lines pause until `STREAM_END`. Any new command ends the stream early.
 
+### 2.9 REACTION
+
+Reply to the `REACTION` command: the processor reaction time of repeated faults, from FAULT_TIME (latched by the IP) to the entry of the interrupt service routine.
+
+```
+REACTION,<timestamp>,<state>,<count>
+TIME,<index>,<nanoseconds>
+...
+REACTION_END
+```
+
+Each fault is raised by the threshold comparator at a time that is not synchronized with the processor, so the results include faults that arrive while the control interrupt is running. In `RUN` the output voltage drops during the measurement and recovers afterwards.
+
 ## 3. Commands from the PC
 
 | Command | Arguments | Range | Effect |
@@ -184,6 +197,7 @@ The signal frequency is the difference of `crossings` divided by the difference 
 | `RECORD,<channel>` | ADC channel | 0 to 7 | Record 8000 raw samples by DMA and reply with a RECORD block |
 | `BENCHMARK,<sample_divider>` | clock cycles | 300 to 5000; not in RUN | Compare CPU, FIFO and DMA sampling and reply with three BENCHMARK lines |
 | `STREAM,<channel>,<seconds>` | ADC channel, seconds | 0 to 7, 1 to 60 | Process samples continuously with two alternating buffers and reply with a STREAM block |
+| `REACTION,<count>` | number of faults | 1 to 1000; not in FAULT | Measure the processor reaction time on repeated threshold faults and reply with a REACTION block |
 
 Default thresholds after reset: high 3200 mV, low disabled. The `THRESHOLD` command overrides them.
 
@@ -250,4 +264,4 @@ Default thresholds after reset: high 3200 mV, low disabled. The `THRESHOLD` comm
 | 1.0 | 2026-12-07 | First version |
 | 1.1 | 2026-12-07 | Default thresholds documented (high 3200 mV, low disabled) |
 | 1.2 | 2026-12-07 | CAPTURE command for high-resolution step capture from the IP FIFO |
-| 1.3 | 2026-12-28 | RECORD, BENCHMARK and STREAM commands, TIMEOUT error code |
+| 1.3 | 2026-12-28 | RECORD, BENCHMARK, STREAM and REACTION commands, TIMEOUT error code |

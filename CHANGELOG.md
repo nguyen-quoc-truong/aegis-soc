@@ -12,6 +12,7 @@ All notable changes to this project are documented in this file. The format foll
 - `RECORD` command (`aegis_recorder`): 8000 consecutive raw samples of one channel recorded by the DMA
 - `BENCHMARK` command (`aegis_benchmark`): lost samples, processor load and missed control periods for CPU, FIFO and DMA sampling
 - `STREAM` command (`aegis_stream`): continuous recording with two alternating buffers, live minimum, maximum, mean and frequency, overrun detection
+- `REACTION` command (`aegis_reaction`): processor reaction time of up to 1000 threshold faults, histogram and CSV export in `aegis_monitor.py`
 - `aegis_monitor.py`: window with the waveform and spectrum of a recording, CSV export of the samples, buttons for `RECORD` and `BENCHMARK`
 
 ### Changed
