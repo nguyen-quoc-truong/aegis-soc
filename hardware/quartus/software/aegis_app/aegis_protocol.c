@@ -9,6 +9,7 @@
 #include "aegis_recorder.h" //Ghi mau tho bang DMA
 #include "aegis_benchmark.h" //So sanh CPU, FIFO va DMA
 #include "aegis_stream.h" //Hai vung nho luan phien
+#include "aegis_reaction.h" //Do thoi gian phan ung nhieu lan
 #include "aegis_protocol.h" //Khai bao cua module nay
 
 #define PROTOCOL_FIELD_COUNT 4 //Ten lenh va toi da 3 tham so
@@ -264,6 +265,30 @@ static void run_stream(unsigned int channel,unsigned int seconds){ //Ghi lien tu
 	alt_putchar('\n');
 	stream_stop();
 }
+static void run_reaction(unsigned int count){ //Tao loi nhieu lan va gui thoi gian phan ung cua tung lan
+	unsigned int start = control_get_milliseconds(); //Thoi diem bat dau, ms
+	unsigned int index; //Bien chay
+	const char *state = state_name(); //RUN hoac STOP, luc dang RUN thi vong dieu khien lam cham CPU
+	if(reaction_measure(count)!=0){ //Mach so sanh nguong khong bao loi
+		send_error("TIMEOUT","REACTION");
+		return;
+	}
+	alt_putstr("REACTION,");
+	print_decimal(start);
+	alt_putchar(',');
+	alt_putstr(state); //Trang thai luc do
+	alt_putchar(',');
+	print_decimal(count); //So lan do
+	alt_putchar('\n');
+	for(index = 0; index<count; index++){ //Do xong het moi in, de viec in khong anh huong ket qua
+		alt_putstr("TIME,");
+		print_decimal(index);
+		alt_putchar(',');
+		print_decimal(reaction_get_nanoseconds(index)); //ns
+		alt_putchar('\n');
+	}
+	alt_putstr("REACTION_END\n");
+}
 static void execute_line(void){ //Tach cac truong trong bo dem line va thuc hien lenh
 	char *fields[PROTOCOL_FIELD_COUNT]; //Con tro toi dau moi truong
 	unsigned int numbers[PROTOCOL_FIELD_COUNT]; //Gia tri so cua cac tham so, numbers[1] la tham so dau tien
@@ -420,6 +445,20 @@ static void execute_line(void){ //Tach cac truong trong bo dem line va thuc hien
 		}
 		else{
 			run_stream(numbers[1],numbers[2]); //Tra loi bang khoi STREAM
+		}
+	}
+	else if(strcmp(fields[0],"REACTION")==0){ //REACTION,<count>
+		if(field_count!=2){
+			send_error("BAD_ARGUMENT",fields[0]);
+		}
+		else if(numbers[1]==0 || numbers[1]>REACTION_COUNT_MAXIMUM){
+			send_error("OUT_OF_RANGE",fields[0]);
+		}
+		else if(aegis_is_fault()){ //Dang co loi that, phai xoa truoc
+			send_error("NOT_ALLOWED",fields[0]);
+		}
+		else{
+			run_reaction(numbers[1]); //Tra loi bang khoi REACTION
 		}
 	}
 	else{ //Lenh khong co trong giao thuc

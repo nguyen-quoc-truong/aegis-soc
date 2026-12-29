@@ -86,6 +86,11 @@ void aegis_set_thresholds(unsigned int high,unsigned int low){
 	AEGIS_WRITE(AEGIS_BASE,AEGIS_REGISTER_THRESHOLD_LOW,low); //Loi khi trung binh nho hon low, 0 la tat
 }
 
+void aegis_read_thresholds(unsigned int *high,unsigned int *low){
+	*high = AEGIS_READ(AEGIS_BASE,AEGIS_REGISTER_THRESHOLD_HIGH);
+	*low = AEGIS_READ(AEGIS_BASE,AEGIS_REGISTER_THRESHOLD_LOW);
+}
+
 int aegis_has_new_average(void){
 	return (aegis_read_status()&AEGIS_STATUS_NEW_AVERAGE)!=0; //1 neu co gia tri moi
 }

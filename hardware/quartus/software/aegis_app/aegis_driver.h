@@ -32,6 +32,7 @@ void aegis_set_sample_divider(unsigned int cycles); //Doi chu ky lay mau, toi th
 void aegis_set_pwm_period(unsigned int channel,unsigned int period); //Doi chu ky PWM cua 1 kenh
 void aegis_set_pwm_duty(unsigned int channel,unsigned int duty); //Doi do rong xung cua 1 kenh
 void aegis_set_thresholds(unsigned int high,unsigned int low); //Doi nguong loi, low bang 0 la tat nguong duoi
+void aegis_read_thresholds(unsigned int *high,unsigned int *low); //Doc 2 nguong loi dang dung
 int aegis_has_new_average(void); //Tra ve 1 neu co gia tri trung binh chua doc
 unsigned int aegis_read_average(void); //Doc gia tri trung binh moi nhat (mV), xoa co NEW_AVERAGE
 unsigned int aegis_read_raw_sample(unsigned int *channel); //Doc mau tho moi nhat, tra kenh qua con tro neu khac 0
