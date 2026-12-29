@@ -156,6 +156,7 @@ C_SRCS += aegis_stream.c
 C_SRCS += aegis_reaction.c
 C_SRCS += aegis_monitoring.c
 C_SRCS += aegis_history.c
+C_SRCS += aegis_spectrum.c
 CXX_SRCS :=
 ASM_SRCS :=
 

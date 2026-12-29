@@ -12,6 +12,7 @@
 #include "aegis_reaction.h" //Do thoi gian phan ung nhieu lan
 #include "aegis_monitoring.h" //Dong co, micro, dong dien
 #include "aegis_history.h" //Ghi dai vao SDRAM
+#include "aegis_spectrum.h" //Pho tan so bang phan cung
 #include "aegis_protocol.h" //Khai bao cua module nay
 
 #define PROTOCOL_FIELD_COUNT 4 //Ten lenh va toi da 3 tham so
@@ -370,6 +371,54 @@ static void run_memory_test(void){ //Gui MEMORY,<kilobytes>,<tested_words>,<erro
 	print_decimal(errors);
 	alt_putchar('\n');
 }
+static void print_amplitude(unsigned int value){ //In bien do 16 bit bang 4 chu so hex
+	int shift; //Vi tri 4 bit dang in
+	for(shift = 12; shift>=0; shift = shift - 4){
+		alt_putchar("0123456789ABCDEF"[(value>>shift)&0xF]); //Lay 4 bit, doi sang ky tu hex
+	}
+}
+
+static void run_spectrum(unsigned int channel,unsigned int compare){ //Do 1 kenh, tinh pho bang phan cung, gui 512 bien do
+	unsigned int start = control_get_milliseconds(); //Thoi diem bat dau, ms
+	unsigned int index; //Bien chay
+	if(spectrum_measure(channel)!=0){ //DMA hoac mach FFT khong bao xong
+		send_error("TIMEOUT","SPECTRUM");
+		return;
+	}
+	if(compare){
+		spectrum_run_software(); //CPU tinh lai cung bo mau
+	}
+	alt_putstr("SPECTRUM,");
+	print_decimal(start); //Thoi diem bat dau, ms
+	alt_putchar(',');
+	print_decimal(channel); //Kenh ADC
+	alt_putchar(',');
+	print_decimal(SPECTRUM_BIN_MILLIHERTZ); //Khoang cach giua 2 tan so, mHz
+	alt_putchar(',');
+	print_decimal(SPECTRUM_BIN_COUNT); //So bien do se gui
+	alt_putchar(',');
+	print_decimal(spectrum_get_hardware_cycles()*AEGIS_NANOSECONDS_PER_CYCLE); //Thoi gian mach FFT tinh, ns
+	alt_putchar(',');
+	print_decimal(spectrum_get_total_cycles()*AEGIS_NANOSECONDS_PER_CYCLE); //Ke ca CPU chep du lieu, ns
+	alt_putchar(',');
+	print_decimal(spectrum_get_software_cycles()*AEGIS_NANOSECONDS_PER_CYCLE); //Thoi gian CPU tinh, ns, 0 neu khong so sanh
+	alt_putchar(',');
+	print_decimal(spectrum_get_largest_difference()); //Chenh lech lon nhat giua 2 cach, mV
+	alt_putchar('\n');
+	for(index = 0; index<SPECTRUM_BIN_COUNT; index++){
+		if(index%PROTOCOL_RAW_SAMPLES_PER_LINE==0){ //Dau dong moi
+			alt_putstr("BIN,");
+			print_decimal(index); //So thu tu cua tan so dau tien trong dong
+			alt_putchar(',');
+		}
+		print_amplitude(spectrum_get_amplitude(index)); //mV nhan 16
+		if(index%PROTOCOL_RAW_SAMPLES_PER_LINE==PROTOCOL_RAW_SAMPLES_PER_LINE - 1){ //Het dong
+			alt_putchar('\n');
+		}
+	}
+	alt_putstr("SPECTRUM_END\n");
+}
+
 static void execute_line(void){ //Tach cac truong trong bo dem line va thuc hien lenh
 	char *fields[PROTOCOL_FIELD_COUNT]; //Con tro toi dau moi truong
 	unsigned int numbers[PROTOCOL_FIELD_COUNT]; //Gia tri so cua cac tham so, numbers[1] la tham so dau tien
@@ -394,7 +443,7 @@ static void execute_line(void){ //Tach cac truong trong bo dem line va thuc hien
 			return;
 		}
 	}
-	if(history_is_active() && (strcmp(fields[0],"RECORD")==0 || strcmp(fields[0],"STREAM")==0 || strcmp(fields[0],"BENCHMARK")==0 || strcmp(fields[0],"REACTION")==0 || strcmp(fields[0],"MONITOR")==0 || strcmp(fields[0],"MEMORY")==0)){ //Cac lenh nay dung DMA hoac doi cau hinh ADC, se lam hong du lieu dang ghi
+	if(history_is_active() && (strcmp(fields[0],"RECORD")==0 || strcmp(fields[0],"STREAM")==0 || strcmp(fields[0],"BENCHMARK")==0 || strcmp(fields[0],"REACTION")==0 || strcmp(fields[0],"MONITOR")==0 || strcmp(fields[0],"MEMORY")==0 || strcmp(fields[0],"SPECTRUM")==0)){ //Cac lenh nay dung DMA hoac doi cau hinh ADC, se lam hong du lieu dang ghi
 		send_error("NOT_ALLOWED",fields[0]);
 		return;
 	}
@@ -684,6 +733,17 @@ static void execute_line(void){ //Tach cac truong trong bo dem line va thuc hien
 		}
 		else{
 			run_replay(numbers[1],numbers[2],numbers[3]); //Tra loi bang khoi RECORD
+		}
+	}
+	else if(strcmp(fields[0],"SPECTRUM")==0){ //SPECTRUM,<channel>,<0|1>: pho cua 1 kenh, 1 la so sanh voi CPU
+		if(field_count!=3){
+			send_error("BAD_ARGUMENT",fields[0]);
+		}
+		else if(numbers[1]>RECORDER_CHANNEL_MAXIMUM || numbers[2]>1){
+			send_error("OUT_OF_RANGE",fields[0]);
+		}
+		else{
+			run_spectrum(numbers[1],numbers[2]); //Tra loi bang khoi SPECTRUM
 		}
 	}
 	else{ //Lenh khong co trong giao thuc
