@@ -148,6 +148,33 @@ class StreamWindow(tk.Toplevel): #Cua so cap nhat lien tuc khi ghi bang 2 vung n
         self.values["Samples recorded"].config(text=str(block_count * self.block_samples))
         self.values["Overruns"].config(text=str(overrun_count))
         self.values["Samples lost"].config(text=str(lost_count))
+class ReactionWindow(tk.Toplevel): #Cua so bieu do phan bo thoi gian phan ung cua CPU
+    def __init__(self, parent, state, times):
+        super().__init__(parent)
+        self.title(f"AEGIS Reaction - {state}")
+        self.times = times #Thoi gian phan ung tung lan, ns
+        figure = Figure(figsize=(9, 5), dpi=100)
+        axis = figure.add_subplot(1, 1, 1)
+        axis.hist(numpy.array(times) / 1000, bins=50, log=True) #Truc dung dang log de thay duoc cac lan cham hiem gap
+        axis.set_xlabel("Processor reaction time (us)")
+        axis.set_ylabel("Number of faults")
+        axis.set_title(f"{len(times)} faults in {state}: minimum {min(times)} ns, average {sum(times) / len(times):.0f} ns, maximum {max(times)} ns")
+        axis.grid(True)
+        figure.tight_layout()
+        canvas = FigureCanvasTkAgg(figure, master=self)
+        toolbar = NavigationToolbar2Tk(canvas, self, pack_toolbar=False) #Phong to va luu hinh
+        toolbar.pack(side=tk.BOTTOM, fill=tk.X)
+        ttk.Button(self, text="Save times to CSV", command=self.save_times).pack(side=tk.BOTTOM, pady=4)
+        canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
+
+    def save_times(self): #Luu tung lan do ra CSV de dua vao bao cao
+        path = filedialog.asksaveasfilename(parent=self, title="CSV file", defaultextension=".csv", filetypes=[("CSV files", "*.csv")])
+        if not path:
+            return
+        with open(path, "w", newline="") as csv_file:
+            writer = csv.writer(csv_file)
+            writer.writerow(["index", "reaction_nanoseconds"])
+            writer.writerows(enumerate(self.times))
 class MonitorApplication(tk.Tk): #Cua so chinh
     def __init__(self, terminal_path):
         super().__init__()
@@ -161,6 +188,9 @@ class MonitorApplication(tk.Tk): #Cua so chinh
         self.record_header = None #Cac truong cua dong RECORD dang nhan
         self.record_samples = [] #Mau tho cua khoi RECORD dang nhan, mV
         self.stream_window = None #Cua so cua lan STREAM gan nhat
+        self.reaction_state = "" #Trang thai he thong luc do thoi gian phan ung
+        self.reaction_count = "0" #So lan do ma board bao
+        self.reaction_times = [] #Thoi gian phan ung cua khoi REACTION dang nhan, ns
         self.times = deque(maxlen=MAXIMUM_POINTS) #Thoi gian, giay
         self.setpoints = deque(maxlen=MAXIMUM_POINTS) #Diem dat, mV
         self.measured = deque(maxlen=MAXIMUM_POINTS) #Gia tri do, mV
@@ -199,6 +229,7 @@ class MonitorApplication(tk.Tk): #Cua so chinh
         self.record_entry = self.add_command_row(command_frame, "Record channel by DMA", ["1"], "RECORD")
         self.benchmark_entry = self.add_command_row(command_frame, "Compare CPU, FIFO, DMA", ["500"], "BENCHMARK")
         self.stream_entries = self.add_command_row(command_frame, "Stream (channel, seconds)", ["1", "10"], "STREAM")
+        self.reaction_entry = self.add_command_row(command_frame, "Reaction time (faults)", ["1000"], "REACTION")
         self.log_button = ttk.Button(panel, text="Start CSV logging", command=self.toggle_logging)
         self.log_button.pack(fill=tk.X, pady=4)
         message_frame = ttk.LabelFrame(panel, text="Messages", padding=6)
@@ -362,6 +393,18 @@ class MonitorApplication(tk.Tk): #Cua so chinh
                 pass
             if fields[0] == "STREAM_END":
                 self.add_message(line)
+        elif fields[0] == "REACTION" and len(fields) == 4: #REACTION,<timestamp>,<state>,<count>
+            self.reaction_state = fields[2]
+            self.reaction_count = fields[3]
+            self.reaction_times = []
+            self.add_message(line)
+        elif fields[0] == "TIME" and len(fields) == 3: #TIME,<index>,<nanoseconds>
+            if fields[2].isdigit(): #Dong bi loi thi bo qua, dong tong ket se bao thieu
+                self.reaction_times.append(int(fields[2]))
+        elif fields[0] == "REACTION_END":
+            self.add_message(f"REACTION_END ({len(self.reaction_times)} of {self.reaction_count} results)")
+            if self.reaction_times:
+                ReactionWindow(self, self.reaction_state, self.reaction_times)
         elif line:
             self.add_message(line) #INFO, OK, ERROR, FAULT va cac dong khac
     
