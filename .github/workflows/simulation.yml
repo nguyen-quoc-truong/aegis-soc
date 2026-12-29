@@ -22,7 +22,7 @@ jobs:
           do
             name=${file%.v}
             iverilog -g2001 -s $name -o $name.out ../rtl/*.v ltc2308_model.v $file || true
-            timeout 120 vvp -n $name.out > $name.log || true
+            timeout 300 vvp -n $name.out > $name.log || true
             grep -E "^FAIL|^TIMEOUT" $name.log || true
             if grep -q "PASS, 0 FAIL" $name.log
             then

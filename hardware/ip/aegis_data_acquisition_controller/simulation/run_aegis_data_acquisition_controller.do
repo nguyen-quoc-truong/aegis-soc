@@ -1,6 +1,6 @@
 # Tao thu vien lam viec va bien dich cac file
 vlib work
-vlog ../rtl/ltc2308_spi_controller.v ../rtl/averager.v ../rtl/synchronous_fifo.v ../rtl/pwm_generator.v ../rtl/fault_controller.v ../rtl/sample_dma_writer.v ../rtl/aegis_data_acquisition_controller.v
+vlog ../rtl/*.v
 vlog ltc2308_model.v
 vlog tb_aegis_data_acquisition_controller.v
 vsim work.tb_aegis_data_acquisition_controller
