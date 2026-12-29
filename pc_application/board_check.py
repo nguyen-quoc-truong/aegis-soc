@@ -40,6 +40,7 @@ class Board: #Gui lenh va nhan tra loi, luu lai moi dong
         self.lines = queue.Queue() #Cac dong nhan duoc
         self.log = open(log_path, "w") #Luu nguyen van de phan tich lai khi can
         self.connection = TerminalConnection(terminal_path, self.lines)
+        self.has_history = False #True khi firmware co lenh HISTORY (tu 0.5.0)
 
     def read(self, deadline): #Lay 1 dong, tra ve None khi het gio
         try:
@@ -97,7 +98,18 @@ class Board: #Gui lenh va nhan tra loi, luu lai moi dong
                     raise CheckError(f"expected {source} fault, received {line}")
                 return line
 
+    def wait_line(self, start, timeout): #Cho 1 dong bat dau bang start
+        deadline = time.monotonic() + timeout
+        while True:
+            line = self.read(deadline)
+            if line is None:
+                raise CheckError(f"no {start} line in {timeout} s")
+            if line.startswith(start):
+                return line
+
     def prepare(self, mode=0): #Dua he thong ve trang thai biet truoc
+        if self.has_history: #Dang ghi vao SDRAM thi MONITOR,0 bi tu choi
+            self.request("HISTORY,0")
         for command in ("STOP", "MONITOR,0", "FILTER,0", "TONE,1000,0", "THRESHOLD,3200,0", "CLEAR", "GAIN,300,30", "RATE,20", f"MODE,{mode}"): #Bo nguyen nhan gay loi truoc roi moi CLEAR
             self.request(command)
 
@@ -146,8 +158,13 @@ class Checker: #Chay tung phep kiem tra va ghi ket qua
         try:
             self.board.prepare()
         except CheckError as error:
-            raise CheckError(f"{error} (program aegis_top_v3.sof and aegis_app_v3.elf)")
-        return "firmware accepts all commands"
+            raise CheckError(f"{error} (program aegis_top_v3.sof and aegis_app_v3.elf, or a newer pair)")
+        try:
+            self.board.request("HISTORY,0")
+            self.board.has_history = True
+        except CheckError: #Firmware 0.4.0 khong co SDRAM, van kiem tra cac phan khac
+            return "firmware 0.4.0, no SDRAM recording"
+        return "firmware with SDRAM recording"
 
     def check_steady_state(self): #Sai so xac lap cua 2 bo dieu khien
         rows = []
@@ -192,8 +209,8 @@ class Checker: #Chay tung phep kiem tra va ghi ket qua
         self.save("step_response.csv", ["control", "time_microseconds", "millivolts"], rows)
         return "; ".join(details)
 
-    def record(self, channel, name): #RECORD 1 kenh, tra ve mang mau (mV) va tan so lay mau (Hz)
-        lines = self.board.collect(f"RECORD,{channel}", "RECORD_END", BLOCK_TIMEOUT)
+    def record(self, command, name): #Lenh RECORD hoac REPLAY, tra ve mang mau (mV) va tan so lay mau (Hz)
+        lines = self.board.collect(command, "RECORD_END", BLOCK_TIMEOUT)
         header = next(line for line in lines if line.startswith("RECORD,")).split(",")
         text = "".join(line.split(",")[2] for line in lines if line.startswith("RAW,"))
         samples = numpy.array([int(text[position:position + 3], 16) for position in range(0, len(text), 3)])
@@ -210,7 +227,7 @@ class Checker: #Chay tung phep kiem tra va ghi ket qua
         self.board.request("SET,1650")
         self.board.request("RUN")
         self.board.telemetry(1)
-        samples, rate = self.record(0, "record_channel_0.csv")
+        samples, rate = self.record("RECORD,0", "record_channel_0.csv")
         return f"{len(samples)} samples, 0 lost, mean {samples.mean():.0f} mV, standard deviation {samples.std():.1f} mV"
 
     def check_benchmark(self): #CPU, FIFO va DMA o nhieu toc do lay mau
@@ -270,6 +287,40 @@ class Checker: #Chay tung phep kiem tra va ghi ket qua
         self.board.telemetry(1)
         return fault
 
+    def check_memory(self): #Thu SDRAM
+        line = self.board.collect("MEMORY", "MEMORY,", BLOCK_TIMEOUT)[-1]
+        kilobytes, tested, errors = (int(value) for value in line.split(",")[1:4])
+        detail = f"{kilobytes // 1024} MB, {tested} words tested, {errors} errors"
+        if errors != 0:
+            raise CheckError(detail)
+        return detail
+
+    def check_history(self): #Ghi dai vao SDRAM, tao loi, xem lai luc xay ra loi
+        seconds = self.arguments.history_seconds
+        self.board.prepare()
+        self.board.request("SET,1650")
+        self.board.request("MONITOR,1")
+        self.board.request("RUN")
+        self.board.telemetry(1)
+        self.board.request("HISTORY,1")
+        print(f"  Recording 3 channels for {seconds} s")
+        self.board.telemetry(seconds)
+        self.board.send("THRESHOLD,1500,0") #Loi thi firmware ghi them 1 giay roi tu dung
+        self.board.wait_fault("HIGH", REPLY_TIMEOUT)
+        line = self.board.wait_line("HISTORY_END,", REPLY_TIMEOUT)
+        duration, fault_offset, lost = (int(value) for value in line.split(",")[1:4])
+        if lost != 0 or fault_offset == 0:
+            raise CheckError(line)
+        samples, rate = self.record(f"REPLAY,0,{fault_offset + 100},1", "history_voltage_at_fault.csv") #Bat dau 100 ms truoc loi
+        self.record(f"REPLAY,1,{fault_offset + 50},1", "history_microphone_at_fault.csv")
+        before = samples[:int(0.09 * rate)].mean() #90 ms dau, truoc loi
+        after = samples[-int(0.02 * rate):].mean() #20 ms cuoi, sau loi
+        detail = f"{duration / 1000:.1f} s kept, 0 lost, {before:.0f} mV before the fault, {after:.0f} mV after"
+        if abs(before - 1650) > 50 or after > 300:
+            raise CheckError(detail)
+        self.board.prepare()
+        return detail
+
     def spectrum_peak(self, samples, rate): #Tan so va bien do cua thanh phan lon nhat
         window = numpy.hanning(len(samples))
         spectrum = numpy.abs(numpy.fft.rfft((samples - samples.mean()) * window)) * 2 / window.sum()
@@ -278,14 +329,14 @@ class Checker: #Chay tung phep kiem tra va ghi ket qua
 
     def check_source(self): #Nguon that vao ADC_IN1: dung tan so, bo loc dung nhu thiet ke
         self.board.prepare()
-        samples, rate = self.record(1, "source_raw.csv")
+        samples, rate = self.record("RECORD,1", "source_raw.csv")
         frequency, amplitude = self.spectrum_peak(samples, rate)
         if amplitude < SOURCE_AMPLITUDE_MINIMUM:
             raise CheckError(f"amplitude only {amplitude:.0f} mV, check the wire to ADC_IN1")
         if abs(frequency - self.arguments.source) > max(SOURCE_ERROR_MAXIMUM * self.arguments.source, 2 * rate / len(samples)):
             raise CheckError(f"measured {frequency:.0f} Hz instead of {self.arguments.source} Hz")
         self.board.request("FILTER,1")
-        filtered, rate = self.record(1, "source_filtered.csv")
+        filtered, rate = self.record("RECORD,1", "source_filtered.csv")
         self.board.request("FILTER,0")
         position = int(round(frequency * len(filtered) / rate))
         window = numpy.hanning(len(filtered))
@@ -372,7 +423,7 @@ class Checker: #Chay tung phep kiem tra va ghi ket qua
 
     def check_motor(self): #Dong co chay, do duoc dong, ket truc thi phan cung cat
         self.board.prepare()
-        samples, rate = self.record(2, "current_sensor_zero.csv")
+        samples, rate = self.record("RECORD,2", "current_sensor_zero.csv")
         if not 2000 <= samples.mean() <= 3000:
             raise CheckError(f"current sensor reads {samples.mean():.0f} mV, expected about 2500 mV")
         input("  Keep hands and wires away from the motor, turn on the motor supply, then press Enter")
@@ -396,6 +447,7 @@ def main(): #Chuong trinh chinh
     parser = argparse.ArgumentParser(description="Run every AEGIS board check and save the measurements")
     parser.add_argument("--terminal", default=DEFAULT_TERMINAL, help="path of nios2-terminal")
     parser.add_argument("--stream-seconds", type=int, default=60, help="length of each STREAM test, 1 to 60")
+    parser.add_argument("--history-seconds", type=int, default=10, help="length of the SDRAM recording before the fault")
     parser.add_argument("--source", type=int, help="frequency in Hz of the real signal connected to ADC_IN1")
     parser.add_argument("--manual", action="store_true", help="add the processor hang and broken wire checks")
     parser.add_argument("--motor", action="store_true", help="add the motor check")
@@ -417,6 +469,9 @@ def main(): #Chuong trinh chinh
                 checker.run("Continuous stream", checker.check_stream)
                 checker.run("Processor reaction time", checker.check_reaction)
                 checker.run("Threshold protection", checker.check_threshold)
+                if board.has_history:
+                    checker.run("SDRAM", checker.check_memory)
+                    checker.run("Long recording", checker.check_history)
             if arguments.source:
                 checker.run("Real source", checker.check_source)
                 if checker.results[-1][0] == "PASS":
