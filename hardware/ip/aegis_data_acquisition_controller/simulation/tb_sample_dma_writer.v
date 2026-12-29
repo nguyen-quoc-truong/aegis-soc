@@ -6,7 +6,7 @@ module tb_sample_dma_writer(); //Testbench tu kiem tra cho sample_dma_writer
     reg clock; //Clock
     reg reset_n; //Reset
     reg enable; //Bat DMA
-    reg [15:0] length_words; //Do dai vung nho
+    reg [23:0] length_words; //Do dai vung nho
     reg sample_valid; //Co mau moi
     reg [2:0] sample_channel; //Kenh cua mau
     reg [11:0] sample_value; //Gia tri mau
@@ -14,7 +14,7 @@ module tb_sample_dma_writer(); //Testbench tu kiem tra cho sample_dma_writer
     wire [31:0] master_address; //Dia chi DMA ghi
     wire master_write_n; //Lenh ghi
     wire [31:0] master_write_data; //Du lieu ghi
-    wire [15:0] word_index; //Vi tri ghi
+    wire [23:0] word_index; //Vi tri ghi
     wire half_event; //Xong nua dau
     wire full_event; //Xong nua sau
     wire [31:0] lost_count; //So mau mat
@@ -26,6 +26,7 @@ module tb_sample_dma_writer(); //Testbench tu kiem tra cho sample_dma_writer
     integer full_count; //So lan bao xong nua sau
     integer address_error_count; //So lan ghi ra ngoai vung nho
     integer index; //Bien chay
+    reg [31:0] highest_address; //Dia chi lon nhat DMA da ghi
 
     sample_dma_writer device_under_test(
         .iClock (clock),
@@ -56,11 +57,15 @@ module tb_sample_dma_writer(); //Testbench tu kiem tra cho sample_dma_writer
         if (~master_write_n && ~wait_request)
         begin
             write_count = write_count + 1;
-            if ((master_address < BASE_ADDRESS) || (master_address >= BASE_ADDRESS + 4*LENGTH_WORDS))
+            if (master_address > highest_address)
+            begin
+                highest_address = master_address;
+            end
+            if ((master_address < BASE_ADDRESS) || (master_address >= BASE_ADDRESS + 4*length_words))
             begin
                 address_error_count = address_error_count + 1;
             end
-            else
+            else if (master_address < BASE_ADDRESS + 4*LENGTH_WORDS) //Bo nho gia lap chi luu 8 tu dau
             begin
                 memory[(master_address - BASE_ADDRESS)/4] = master_write_data;
             end
@@ -90,6 +95,19 @@ module tb_sample_dma_writer(); //Testbench tu kiem tra cho sample_dma_writer
                 $display("FAIL  %0s : got %0d, expected %0d", name, actual, expected);
                 fail_count = fail_count + 1;
             end
+        end
+    endtask
+
+    task send_fast_pair; //Gui 2 mau trong 4 chu ky, de chay nhanh qua vung nho lon
+        begin
+            @(negedge clock);
+            sample_valid = 1'b1;
+            @(negedge clock);
+            sample_valid = 1'b0;
+            @(negedge clock);
+            sample_valid = 1'b1;
+            @(negedge clock);
+            sample_valid = 1'b0;
         end
     endtask
 
@@ -125,6 +143,7 @@ module tb_sample_dma_writer(); //Testbench tu kiem tra cho sample_dma_writer
         half_count = 0;
         full_count = 0;
         address_error_count = 0;
+        highest_address = 32'd0;
         reset_n = 1'b0;
         enable = 1'b0;
         length_words = LENGTH_WORDS;
@@ -198,12 +217,33 @@ module tb_sample_dma_writer(); //Testbench tu kiem tra cho sample_dma_writer
 
         enable = 1'b0; //TC9: do dai 0 thi khong ghi
         repeat (3) @(negedge clock);
-        length_words = 16'd0;
+        length_words = 24'd0;
         write_count = 0;
         enable = 1'b1;
         send_pair(3'd0, 12'd1, 3'd0, 12'd2);
         check("TC9 zero length: no write", write_count, 0);
         check("TC9 no write outside the buffer", address_error_count, 0);
+
+        enable = 1'b0; //TC10: vung nho dai hon 65535 tu, can cho SDRAM
+        repeat (3) @(negedge clock);
+        length_words = 24'd70000;
+        half_count = 0;
+        full_count = 0;
+        enable = 1'b1;
+        for (index=0; index<69999; index=index + 1)
+        begin
+            send_fast_pair;
+        end
+        repeat (4) @(negedge clock);
+        check("TC10 index passes 65535", word_index, 69999);
+        check("TC10 half event once", half_count, 1);
+        check("TC10 no full event yet", full_count, 0);
+        send_fast_pair;
+        repeat (4) @(negedge clock);
+        check("TC10 full event after 70000 words", full_count, 1);
+        check("TC10 index wraps to 0", word_index, 0);
+        check("TC10 highest address", highest_address, BASE_ADDRESS + 4*69999);
+        check("TC10 no write outside the buffer", address_error_count, 0);
 
         $display("");
         $display("sample_dma_writer: %0d PASS, %0d FAIL", pass_count, fail_count);
