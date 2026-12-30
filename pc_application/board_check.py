@@ -27,6 +27,9 @@ HANG_SETPOINT = 1000 #Diem dat luc thu treo CPU, mV
 HANG_ERROR_MAXIMUM = 50 #PI phan cung phai giu sai so trong khoang nay, mV
 MOTOR_DUTY = 300 #Duty thu dong co, phan nghin
 MOTOR_CURRENT_LIMIT = 1000 #Gioi han dong luc chay thu, mA
+LOST_CURRENT_MINIMUM = 10 #Nguong mat dong nho hon muc nay thi khong tin duoc, mA
+BUTTON_HANG_SECONDS = 6 #Thoi gian treo CPU de thu nut nhan
+CLAP_RATIO_MINIMUM = 4 #Tieng vo tay phai lon hon tieng on it nhat 4 lan
 REPLY_TIMEOUT = 5 #Cho tra loi cua 1 lenh ngan, giay
 BLOCK_TIMEOUT = 90 #Cho 1 khoi du lieu dai, giay
 MANUAL_TIMEOUT = 30 #Cho nguoi lam thao tac bang tay, giay
@@ -44,6 +47,7 @@ class Board: #Gui lenh va nhan tra loi, luu lai moi dong
         self.has_history = False #True khi firmware co lenh HISTORY (tu 0.5.0)
         self.has_spectrum = False #True khi firmware co lenh SPECTRUM (tu 0.6.0)
         self.has_loss_detection = False #True khi firmware co lenh ADC (tu 0.7.0)
+        self.has_motor_button = False #True khi firmware co lenh CLAP va OPEN (tu 0.8.0)
 
     def read(self, deadline): #Lay 1 dong, tra ve None khi het gio
         try:
@@ -115,7 +119,9 @@ class Board: #Gui lenh va nhan tra loi, luu lai moi dong
             self.request("HISTORY,0")
         if self.has_loss_detection: #Phep kiem tra truoc co the da tat ADC
             self.request("ADC,1")
-        for command in ("STOP", "MONITOR,0", "FILTER,0", "TONE,1000,0", "THRESHOLD,3200,0", "CLEAR", "GAIN,300,30", "RATE,20", f"MODE,{mode}"): #Bo nguyen nhan gay loi truoc roi moi CLEAR
+        if self.has_motor_button: #Khong kiem tra mat dong trong cac phep khac
+            self.request("OPEN,0")
+        for command in ("STOP", "MONITOR,0", "FILTER,0", "TONE,1000,0", f"CURRENT,{MOTOR_CURRENT_LIMIT}", "THRESHOLD,3200,0", "CLEAR", "GAIN,300,30", "RATE,20", f"MODE,{mode}"): #Bo nguyen nhan gay loi truoc roi moi CLEAR
             self.request(command)
 
     def close(self): #Luon tat dong co va vong dieu khien truoc khi thoat
@@ -179,7 +185,12 @@ class Checker: #Chay tung phep kiem tra va ghi ket qua
             self.board.has_loss_detection = True
         except CheckError: #Firmware 0.6.0 chi phat hien dut day khi dung PI phan cung
             return "firmware 0.6.0, no ADC loss detection"
-        return "firmware with SDRAM recording, hardware spectrum and ADC loss detection"
+        try:
+            self.board.request("OPEN,0")
+            self.board.has_motor_button = True
+        except CheckError: #Firmware 0.7.0 chua co nut nhan, vo tay va mat dong
+            return "firmware 0.7.0, no motor button"
+        return "firmware 0.8.0 or newer, every feature available"
 
     def check_steady_state(self): #Sai so xac lap cua 2 bo dieu khien
         rows = []
@@ -476,10 +487,10 @@ class Checker: #Chay tung phep kiem tra va ghi ket qua
         self.board.prepare()
         return "; ".join(details)
 
-    def motor_currents(self, seconds): #Dong dien dong co tu cac dong MONITOR, mA
+    def monitor_values(self, position, seconds): #1 cot cua cac dong MONITOR: 2 duty dong co, 3 dong dien mA, 4 bien do am mV
         deadline = time.monotonic() + seconds + REPLY_TIMEOUT
         first = None
-        currents = []
+        values = []
         while True:
             line = self.board.read(deadline)
             if line is None:
@@ -490,9 +501,24 @@ class Checker: #Chay tung phep kiem tra va ghi ket qua
             if fields[0] == "MONITOR" and len(fields) == 5:
                 timestamp = int(fields[1])
                 first = timestamp if first is None else first
-                currents.append(int(fields[3]))
+                values.append(int(fields[position]))
                 if timestamp - first >= seconds * 1000:
-                    return currents
+                    return values
+
+    def motor_currents(self, seconds): #Dong dien dong co, mA
+        return self.monitor_values(3, seconds)
+
+    def wait_motor(self, running): #Cho dong co chay hoac dung, doc tu dong MONITOR
+        deadline = time.monotonic() + MANUAL_TIMEOUT
+        while True:
+            line = self.board.read(deadline)
+            if line is None:
+                raise CheckError(f"the motor did not {'start' if running else 'stop'} in {MANUAL_TIMEOUT} s, check the button wire on GPIO_6")
+            fields = line.split(",")
+            if fields[0] == "FAULT":
+                raise CheckError(line)
+            if fields[0] == "MONITOR" and len(fields) == 5 and (int(fields[2]) > 0) == running:
+                return
 
     def check_motor(self): #Dong co chay, do duoc dong, ket truc thi phan cung cat
         self.board.prepare()
@@ -513,7 +539,67 @@ class Checker: #Chay tung phep kiem tra va ghi ket qua
         print(f"  Running current {running:.0f} mA, limit set to {limit} mA. Hold the shaft for 1 to 2 seconds")
         fault = self.board.wait_fault("CURRENT", MANUAL_TIMEOUT)
         self.board.prepare()
+        input("  Release the shaft, then press Enter")
         return f"running {running:.0f} mA, limit {limit} mA, {fault}"
+
+    def check_lost_current(self): #Dang cap PWM ma mat dong thi firmware cat
+        self.board.prepare()
+        self.board.request("MONITOR,1")
+        self.board.request(f"MOTOR,{MOTOR_DUTY}")
+        self.motor_currents(1) #Cho khoi dong mem xong
+        currents = self.motor_currents(2)
+        running = sum(currents) / len(currents)
+        minimum = int(running / 2)
+        if minimum < LOST_CURRENT_MINIMUM:
+            raise CheckError(f"running current {running:.0f} mA is too small to tell apart from 0 mA")
+        self.board.request(f"OPEN,{minimum}")
+        self.motor_currents(3) #Dong co chay binh thuong thi khong duoc bao loi
+        print(f"  Running current {running:.0f} mA, minimum set to {minimum} mA. Turn off the motor supply NOW")
+        fault = self.board.wait_fault("OPEN", MANUAL_TIMEOUT)
+        self.board.prepare()
+        input("  Turn on the motor supply again, then press Enter")
+        return f"running {running:.0f} mA, minimum {minimum} mA, {fault}"
+
+    def check_motor_button(self): #Nut MKE-M02 bat, tat dong co, va cat duoc ca khi CPU treo
+        self.board.prepare()
+        print("  Press the MKE-M02 button once to start the motor")
+        self.wait_motor(True)
+        time.sleep(1)
+        print("  Press it again to stop the motor")
+        self.wait_motor(False)
+        time.sleep(1)
+        self.board.request(f"MOTOR,{MOTOR_DUTY}")
+        self.wait_motor(True)
+        time.sleep(1)
+        print(f"  The processor stops for {BUTTON_HANG_SECONDS} s. Press the button NOW and watch the motor")
+        self.board.request(f"HANG,{BUTTON_HANG_SECONDS}")
+        time.sleep(BUTTON_HANG_SECONDS)
+        self.wait_motor(False)
+        answer = input("  Did the motor stop at once, while the HEX display was frozen? (y/n) ")
+        self.board.prepare()
+        if answer.strip().lower() != "y":
+            raise CheckError("the motor did not stop while the processor was stopped")
+        return "starts, stops, and stops while the processor is stopped"
+
+    def check_clap(self): #Chon nguong theo tieng on that roi thu vo tay
+        self.board.prepare()
+        self.board.request("CLAP,0")
+        self.board.request("MONITOR,1")
+        self.board.request(f"MOTOR,{MOTOR_DUTY}")
+        print("  The motor is running. Keep quiet for 3 seconds")
+        self.monitor_values(4, 1) #Cho muc giua cua micro on dinh
+        noise = max(self.monitor_values(4, 3))
+        print("  Clap 3 times within 5 seconds, 30 to 50 cm from the microphone")
+        clap = max(self.monitor_values(4, 5))
+        if clap < CLAP_RATIO_MINIMUM * noise:
+            raise CheckError(f"clap {clap} mV, noise {noise} mV: move the microphone away from the motor or turn up its gain")
+        threshold = int((clap * noise) ** 0.5) #O giua tieng on va tieng vo tay
+        self.board.request(f"CLAP,{threshold}")
+        self.monitor_values(4, 3) #Khong vo tay thi khong duoc dung
+        print(f"  Noise {noise} mV, clap {clap} mV, threshold set to {threshold} mV. Clap once to stop the motor")
+        fault = self.board.wait_fault("CLAP", MANUAL_TIMEOUT)
+        self.board.prepare()
+        return f"noise {noise} mV, clap {clap} mV, threshold {threshold} mV, {fault}"
 
 
 def main(): #Chuong trinh chinh
@@ -524,6 +610,8 @@ def main(): #Chuong trinh chinh
     parser.add_argument("--source", type=int, help="frequency in Hz of the real signal connected to ADC_IN1")
     parser.add_argument("--manual", action="store_true", help="add the processor hang and broken wire checks")
     parser.add_argument("--motor", action="store_true", help="add the motor check")
+    parser.add_argument("--button", action="store_true", help="add the MKE-M02 button check")
+    parser.add_argument("--clap", action="store_true", help="add the clap check")
     parser.add_argument("--only", action="store_true", help="skip the automatic checks, run only the checks requested above")
     arguments = parser.parse_args()
     folder = os.path.join("results", time.strftime("%Y%m%d_%H%M%S")) #Moi lan chay 1 thu muc rieng
@@ -562,6 +650,12 @@ def main(): #Chuong trinh chinh
                 checker.run("Broken wire", checker.check_broken_wire)
             if arguments.motor:
                 checker.run("Motor", checker.check_motor)
+                if board.has_motor_button and checker.results[-1][0] == "PASS":
+                    checker.run("Lost motor current", checker.check_lost_current)
+            if arguments.button and board.has_motor_button:
+                checker.run("Motor button", checker.check_motor_button)
+            if arguments.clap and board.has_motor_button:
+                checker.run("Clap", checker.check_clap)
     except (ConnectionError, KeyboardInterrupt) as error:
         checker.results.append(("FAIL", "Session", str(error) or "stopped by the user"))
     finally:

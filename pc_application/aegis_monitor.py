@@ -279,6 +279,8 @@ class MonitorApplication(tk.Tk): #Cua so chinh
         self.motor_entry = self.add_command_row(monitoring_frame, "Motor duty (0 to 800)", ["400"], "MOTOR")
         self.current_entry = self.add_command_row(monitoring_frame, "Current limit (mA)", ["800"], "CURRENT")
         self.tone_entries = self.add_command_row(monitoring_frame, "Tone (Hz, limit in mV)", ["1000", "300"], "TONE")
+        self.clap_entry = self.add_command_row(monitoring_frame, "Clap stop (mV, 0 off)", ["600"], "CLAP")
+        self.open_entry = self.add_command_row(monitoring_frame, "Lost current (mA, 0 off)", ["0"], "OPEN")
         self.filter_entry = self.add_command_row(monitoring_frame, "Microphone filter (0, 1)", ["1"], "FILTER")
         self.hang_entry = self.add_command_row(monitoring_frame, "Hang processor (seconds)", ["10"], "HANG")
         self.history_entry = self.add_command_row(monitoring_frame, "Long recording (0, 1)", ["1"], "HISTORY")
