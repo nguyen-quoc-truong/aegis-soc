@@ -52,7 +52,8 @@ static void display_update(void){ //Cap nhat cac gia tri thay doi
 		oled_print(6,DISPLAY_VALUE_COLUMN,"LOW     ");
 	}
 	else if(source&AEGIS_STATUS_FAULT_SOFTWARE){
-		oled_print(6,DISPLAY_VALUE_COLUMN,"SOFTWARE");
+		oled_print(6,DISPLAY_VALUE_COLUMN,"        "); //Xoa ten cu dai hon
+		oled_print(6,DISPLAY_VALUE_COLUMN,control_get_fault_name());
 	}
 	else if(source&AEGIS_STATUS_FAULT_CONTROL){
 		oled_print(6,DISPLAY_VALUE_COLUMN,"CONTROL ");

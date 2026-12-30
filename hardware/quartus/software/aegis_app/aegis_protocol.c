@@ -53,7 +53,7 @@ static const char *fault_source_name(unsigned int source){ //Doi bit nguon loi t
 		return "LOW";
 	}
 	if(source&AEGIS_STATUS_FAULT_SOFTWARE){
-		return "SOFTWARE";
+		return control_get_fault_name(); //CONTROL, ADC hoac SOFTWARE
 	}
 	if(source&AEGIS_STATUS_FAULT_CONTROL){ //Dut day hoac mat dieu khien
 		return "CONTROL";
@@ -744,6 +744,23 @@ static void execute_line(void){ //Tach cac truong trong bo dem line va thuc hien
 		}
 		else{
 			run_spectrum(numbers[1],numbers[2]); //Tra loi bang khoi SPECTRUM
+		}
+	}
+	else if(strcmp(fields[0],"ADC")==0){ //ADC,<0|1>: ngung hoac cho ADC lay mau tiep, de thu phat hien ADC hong
+		if(field_count!=2){
+			send_error("BAD_ARGUMENT",fields[0]);
+		}
+		else if(numbers[1]>1){
+			send_error("OUT_OF_RANGE",fields[0]);
+		}
+		else{
+			if(numbers[1]){
+				aegis_enable(AEGIS_CONTROL_ADC_ENABLE);
+			}
+			else{
+				aegis_disable(AEGIS_CONTROL_ADC_ENABLE);
+			}
+			send_ok(fields[0]);
 		}
 	}
 	else{ //Lenh khong co trong giao thuc

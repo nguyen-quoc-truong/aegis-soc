@@ -43,6 +43,7 @@ class Board: #Gui lenh va nhan tra loi, luu lai moi dong
         self.connection = TerminalConnection(terminal_path, self.lines)
         self.has_history = False #True khi firmware co lenh HISTORY (tu 0.5.0)
         self.has_spectrum = False #True khi firmware co lenh SPECTRUM (tu 0.6.0)
+        self.has_loss_detection = False #True khi firmware co lenh ADC (tu 0.7.0)
 
     def read(self, deadline): #Lay 1 dong, tra ve None khi het gio
         try:
@@ -112,6 +113,8 @@ class Board: #Gui lenh va nhan tra loi, luu lai moi dong
     def prepare(self, mode=0): #Dua he thong ve trang thai biet truoc
         if self.has_history: #Dang ghi vao SDRAM thi MONITOR,0 bi tu choi
             self.request("HISTORY,0")
+        if self.has_loss_detection: #Phep kiem tra truoc co the da tat ADC
+            self.request("ADC,1")
         for command in ("STOP", "MONITOR,0", "FILTER,0", "TONE,1000,0", "THRESHOLD,3200,0", "CLEAR", "GAIN,300,30", "RATE,20", f"MODE,{mode}"): #Bo nguyen nhan gay loi truoc roi moi CLEAR
             self.request(command)
 
@@ -171,7 +174,12 @@ class Checker: #Chay tung phep kiem tra va ghi ket qua
             self.board.has_spectrum = True
         except CheckError: #Firmware 0.5.0 khong co mach FFT
             return "firmware 0.5.0, no hardware spectrum"
-        return "firmware with SDRAM recording and hardware spectrum"
+        try:
+            self.board.request("ADC,1")
+            self.board.has_loss_detection = True
+        except CheckError: #Firmware 0.6.0 chi phat hien dut day khi dung PI phan cung
+            return "firmware 0.6.0, no ADC loss detection"
+        return "firmware with SDRAM recording, hardware spectrum and ADC loss detection"
 
     def check_steady_state(self): #Sai so xac lap cua 2 bo dieu khien
         rows = []
@@ -431,16 +439,42 @@ class Checker: #Chay tung phep kiem tra va ghi ket qua
             raise CheckError(detail)
         return detail
 
-    def check_broken_wire(self): #Dut day ADC_IN0
-        self.board.prepare(1)
-        self.board.request(f"SET,{HANG_SETPOINT}")
-        self.board.request("RUN")
-        self.board.telemetry(1)
-        print("  Remove the ADC_IN0 wire from the RC circuit and touch it to GND")
-        fault = self.board.wait_fault("CONTROL", MANUAL_TIMEOUT)
-        input("  Connect the wire again, then press Enter")
+    def check_adc_silence(self): #ADC ngung tra ket qua thi phai cat PWM voi ca 2 bo dieu khien
+        details = []
+        for mode, mode_name in enumerate(MODE_NAMES):
+            self.board.prepare(mode)
+            self.board.request(f"SET,{HANG_SETPOINT}")
+            self.board.request("RUN")
+            self.board.telemetry(1)
+            self.board.request("ADC,0")
+            fault = self.board.wait_fault("ADC", REPLY_TIMEOUT)
+            if self.board.telemetry(0.5)[-1]["duty"] != 0:
+                raise CheckError(f"{mode_name} control: duty is not 0 after {fault}")
+            self.board.request("ADC,1")
+            self.board.request("CLEAR")
+            self.board.request("RUN")
+            measured = self.board.telemetry(1)[-1]["measured"] #ADC chay lai thi dieu khien lai duoc
+            if abs(measured - HANG_SETPOINT) > HANG_ERROR_MAXIMUM:
+                raise CheckError(f"{mode_name} control: {measured} mV after ADC started again")
+            details.append(f"{mode_name} control {fault}")
         self.board.prepare()
-        return fault
+        return "; ".join(details)
+
+    def check_broken_wire(self): #Dut day ADC_IN0
+        details = []
+        for mode, mode_name in enumerate(MODE_NAMES):
+            if mode == 0 and not self.board.has_loss_detection: #Firmware cu: PI phan mem khong phat hien duoc
+                continue
+            self.board.prepare(mode)
+            self.board.request(f"SET,{HANG_SETPOINT}")
+            self.board.request("RUN")
+            self.board.telemetry(1)
+            print(f"  {mode_name} control: pull the ADC_IN0 wire out of the RC circuit NOW, keep the pull-down resistor on ADC_IN0")
+            fault = self.board.wait_fault("CONTROL", MANUAL_TIMEOUT)
+            input("  Connect the wire again, then press Enter")
+            details.append(f"{mode_name} control {fault}")
+        self.board.prepare()
+        return "; ".join(details)
 
     def motor_currents(self, seconds): #Dong dien dong co tu cac dong MONITOR, mA
         deadline = time.monotonic() + seconds + REPLY_TIMEOUT
@@ -508,6 +542,8 @@ def main(): #Chuong trinh chinh
                 checker.run("Continuous stream", checker.check_stream)
                 checker.run("Processor reaction time", checker.check_reaction)
                 checker.run("Threshold protection", checker.check_threshold)
+                if board.has_loss_detection:
+                    checker.run("ADC stops", checker.check_adc_silence)
                 if board.has_spectrum:
                     checker.run("Hardware spectrum", checker.check_spectrum)
                 if board.has_history:

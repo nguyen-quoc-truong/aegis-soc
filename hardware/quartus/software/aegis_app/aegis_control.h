@@ -22,5 +22,6 @@ unsigned int control_get_measured(void); //Gia tri do moi nhat, mV
 unsigned int control_get_duty(void); //Duty hien tai, phan nghin
 unsigned int control_get_milliseconds(void); //So ms tu luc khoi dong, dem trong ngat timer
 void control_advance_milliseconds(unsigned int duration); //Bu lai thoi gian ngat timer khong chay duoc
+const char *control_get_fault_name(void); //Ten loi do firmware bao: CONTROL, ADC hoac SOFTWARE
 
 #endif
