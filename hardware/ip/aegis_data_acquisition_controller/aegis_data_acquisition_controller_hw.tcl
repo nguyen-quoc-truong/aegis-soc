@@ -51,6 +51,7 @@ add_fileset_file fir_filter.v VERILOG PATH rtl/fir_filter.v
 add_fileset_file monitoring_unit.v VERILOG PATH rtl/monitoring_unit.v
 add_fileset_file pi_controller.v VERILOG PATH rtl/pi_controller.v
 add_fileset_file tone_detector.v VERILOG PATH rtl/tone_detector.v
+add_fileset_file clap_detector.v VERILOG PATH rtl/clap_detector.v
 
 
 # 

@@ -63,6 +63,11 @@ module monitoring_unit(
     wire [11:0] current_average_value; //Dong dien trung binh
     wire [15:0] tone_level; //Bien do am can tim
     wire tone_detected; //Xung nhan ra am
+    wire clap_mode = (tone_coefficient == 16'd0); //He so bang 0: nghe tieng vo tay thay vi mot tan so
+    wire [15:0] goertzel_level; //Bien do cua tan so can tim
+    wire [15:0] clap_level; //Bien do lon nhat gan day
+    wire goertzel_detected; //Xung nhan ra tan so
+    wire clap_detected; //Xung nghe tieng vo tay
     wire control_lost; //Xung mat dieu khien
     wire over_current = current_average_valid && current_enable && (current_average_value > current_limit); //Xung qua dong
 
@@ -73,6 +78,8 @@ module monitoring_unit(
     assign oDmaSampleChannel = (filter_enable && filtered_valid) ? iSecondChannel : iSampleChannel; //Kenh tuong ung
     assign oDmaSample = (filter_enable && filtered_valid) ? filtered_sample : iSample; //Gia tri tuong ung
     assign oPiEnable = pi_enable; //Chon nguon duty
+    assign tone_level = clap_mode ? clap_level : goertzel_level; //Dung chung thanh ghi MONITOR
+    assign tone_detected = clap_mode ? clap_detected : goertzel_detected; //Dung chung nguon loi am thanh
     assign oFaultRequest = control_lost || tone_detected || over_current; //Mot trong ba nguon
 
     always @(posedge iClock, negedge iReset_n) //Khoi 1: cac thanh ghi cau hinh
@@ -204,9 +211,20 @@ module monitoring_unit(
         .iSample (filter_enable ? filtered_sample : iSample), //Gia tri tuong ung
         .iCoefficient (tone_coefficient), //Tan so can tim
         .iThreshold (tone_threshold), //Nguong bien do
-        .oLevel (tone_level), //Bien do do duoc
+                .oLevel (goertzel_level), //Bien do do duoc
         .oLevelValid (), //Khong dung
-        .oToneDetected (tone_detected) //Nhan ra am
+        .oToneDetected (goertzel_detected) //Nhan ra am
+    );
+
+    clap_detector microphone_clap( //Bo nhan ra tieng vo tay
+        .iClock (iClock), //Clock chung
+        .iReset_n (iReset_n), //Reset chung
+        .iEnable (tone_enable && iScanEnable && clap_mode), //Chi chay khi chon nghe vo tay
+        .iSampleValid (filter_enable ? filtered_valid : microphone_valid), //Dung mau da loc neu bat bo loc
+        .iSample (filter_enable ? filtered_sample : iSample), //Gia tri tuong ung
+        .iThreshold (tone_threshold), //Nguong bien do
+        .oLevel (clap_level), //Bien do lon nhat gan day
+        .oClapDetected (clap_detected) //Nghe tieng vo tay
     );
 
     averager current_averager( //Bo trung binh cho dong dien dong co
