@@ -24,7 +24,7 @@ module aegis_top( //Top-level cua project, noi he thong Nios II ra chan board DE
     output DRAM_WE_N, //Lenh ghi, muc thap
     output DRAM_CAS_N, //Lenh cot, muc thap
     output DRAM_RAS_N, //Lenh hang, muc thap
-    inout [5:0] GPIO //GPIO[3:0] la 4 kenh PWM, GPIO[4] la SCL, GPIO[5] la SDA cua I2C
+    inout [6:0] GPIO //GPIO[3:0] la 4 kenh PWM, GPIO[4] la SCL, GPIO[5] la SDA cua I2C, GPIO[6] la nut nhan MKE-M02
 );
     wire i2c_clock_output_enable; //Bang 1 thi keo SCL xuong 0
     wire i2c_data_output_enable; //Bang 1 thi keo SDA xuong 0
@@ -32,6 +32,19 @@ module aegis_top( //Top-level cua project, noi he thong Nios II ra chan board DE
     wire pll_locked; //Bang 1 khi clock tu PLL da on dinh
     assign GPIO[4] = i2c_clock_output_enable ? 1'b0 : 1'bz; //Open-drain: chi keo xuong 0, muc 1 do dien tro keo len tao ra
     assign GPIO[5] = i2c_data_output_enable ? 1'b0 : 1'bz; //Open-drain cho SDA
+    wire [3:0] pwm_output; //4 kenh PWM tu IP
+    wire motor_key_n; //Nut MKE-M02 da loc rung, nhan thi bang 0
+    assign GPIO[0] = pwm_output[0]; //PWM cho mach RC
+    assign GPIO[3:2] = pwm_output[3:2]; //2 kenh con lai
+    assign GPIO[6] = 1'bz; //Chi doc, khong lai ra
+    motor_button motor_button_instance( //Nut nhan bat tat dong co
+        .iClock (system_clock), //Clock 50 MHz tu PLL
+        .iReset_n (KEY[0] && pll_locked), //Cung reset voi he thong
+        .iButton (GPIO[6]), //Tin hieu tu nut MKE-M02
+        .iPwm (pwm_output[1]), //PWM dong co tu IP
+        .oPwm (GPIO[1]), //PWM dong co ra L298N
+        .oKey_n (motor_key_n) //Bao cho Nios II
+    );
     system_pll system_pll_instance( //Tao 2 clock 50 MHz lech pha nhau cho he thong va SDRAM
         .refclk (CLOCK_50), //Clock tren board
         .rst (1'b0), //Khong reset PLL
@@ -44,7 +57,7 @@ module aegis_top( //Top-level cua project, noi he thong Nios II ra chan board DE
         .reset_reset_n (KEY[0] && pll_locked), //KEY0 la nut reset, giu reset khi clock chua on dinh
         .led_export (LEDR), //LED do
         .switch_export (SW), //Cong tac gat
-        .key_export (KEY[3:1]), //KEY3 den KEY1 cho firmware
+        .key_export ({motor_key_n, KEY[3:1]}), //Bit 3 la nut MKE-M02, bit 2 den 0 la KEY3 den KEY1
         .hex_low_export ({HEX3, HEX2, HEX1, HEX0}), //28 bit: HEX0 o bit 6:0, HEX3 o bit 27:21
         .hex_high_export ({HEX5, HEX4}), //14 bit: HEX4 o bit 6:0, HEX5 o bit 13:7
         .adc_convst (ADC_CONVST), //Ra chan CONVST
@@ -64,6 +77,6 @@ module aegis_top( //Top-level cua project, noi he thong Nios II ra chan board DE
         .i2c_sda_in (GPIO[5]), //Doc muc that tren SDA, gom ca bit ACK tu OLED
         .i2c_scl_oe (i2c_clock_output_enable), //IP yeu cau keo SCL xuong
         .i2c_sda_oe (i2c_data_output_enable), //IP yeu cau keo SDA xuong
-        .pwm_pwm (GPIO[3:0]) //4 kenh PWM
+        .pwm_pwm (pwm_output) //4 kenh PWM
     );
 endmodule
