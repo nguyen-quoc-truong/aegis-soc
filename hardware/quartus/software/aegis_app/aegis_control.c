@@ -45,6 +45,9 @@ static void control_timer_interrupt(void *context){ //Ham xu ly ngat timer, chay
 		control_stop(); //Dung vong dieu khien va dong co
 	}
 	monitoring_motor_tick(); //Khoi dong mem cho dong co
+	if(monitoring_current_is_lost()){ //Dang cap PWM ma khong co dong: day dong co dut hoac mat nguon dong co
+		report_fault("OPEN");
+	}
 	if((running || monitoring_motor_is_on()) && silent_count>=CONTROL_SILENT_MILLISECONDS){ //ADC ngung tra ket qua: gia tri dang co la gia tri cu, khong duoc dung
 		report_fault("ADC");
 		return;

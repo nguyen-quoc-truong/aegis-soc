@@ -59,7 +59,8 @@ static void display_update(void){ //Cap nhat cac gia tri thay doi
 		oled_print(6,DISPLAY_VALUE_COLUMN,"CONTROL ");
 	}
 	else if(source&AEGIS_STATUS_FAULT_TONE){
-		oled_print(6,DISPLAY_VALUE_COLUMN,"TONE    ");
+		oled_print(6,DISPLAY_VALUE_COLUMN,"        "); //Xoa ten cu dai hon
+		oled_print(6,DISPLAY_VALUE_COLUMN,monitoring_get_sound_name()); //TONE hoac CLAP
 	}
 	else if(source&AEGIS_STATUS_FAULT_CURRENT){
 		oled_print(6,DISPLAY_VALUE_COLUMN,"CURRENT ");

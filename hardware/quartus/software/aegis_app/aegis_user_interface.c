@@ -9,7 +9,8 @@
 #define KEY_SETPOINT_UP 0x1 //KEY1: tang diem dat
 #define KEY_SETPOINT_DOWN 0x2 //KEY2: giam diem dat
 #define KEY_RUN_STOP_CLEAR 0x4 //KEY3: xoa loi, hoac chuyen RUN va STOP
-#define KEY_ALL 0x7 //Ca 3 nut
+#define KEY_MOTOR 0x8 //Nut MKE-M02: xoa loi, hoac bat tat dong co
+#define KEY_ALL 0xF //Ca 4 nut
 #define SWITCH_SHOW_SETPOINT 0x1 //SW0 bat thi HEX hien diem dat, tat thi hien gia tri do
 #define LED_RUN 0x001 //LEDR0: dang RUN
 #define LED_FAULT 0x002 //LEDR1: dang loi
@@ -71,6 +72,15 @@ static void handle_keys(unsigned int keys){ //Thuc hien chuc nang cua cac nut da
 		}
 		else{ //Dang dung: chay
 			control_start();
+		}
+	}
+	if(keys&KEY_MOTOR){ //Nut MKE-M02
+		if(aegis_is_fault()){ //Dang loi: chi xoa loi, nhan them lan nua moi chay
+			control_stop();
+			aegis_clear_fault();
+		}
+		else{
+			monitoring_toggle_motor();
 		}
 	}
 }

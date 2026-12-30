@@ -59,7 +59,7 @@ static const char *fault_source_name(unsigned int source){ //Doi bit nguon loi t
 		return "CONTROL";
 	}
 	if(source&AEGIS_STATUS_FAULT_TONE){ //Micro nghe thay am can tim
-		return "TONE";
+		return monitoring_get_sound_name(); //TONE hoac CLAP
 	}
 	if(source&AEGIS_STATUS_FAULT_CURRENT){ //Dong co qua dong
 		return "CURRENT";
@@ -744,6 +744,30 @@ static void execute_line(void){ //Tach cac truong trong bo dem line va thuc hien
 		}
 		else{
 			run_spectrum(numbers[1],numbers[2]); //Tra loi bang khoi SPECTRUM
+		}
+	}
+	else if(strcmp(fields[0],"CLAP")==0){ //CLAP,<mV>: dung khi nghe tieng vo tay, nguong 0 la chi do bien do
+		if(field_count!=2){
+			send_error("BAD_ARGUMENT",fields[0]);
+		}
+		else if(numbers[1]>MONITORING_CLAP_THRESHOLD_MAXIMUM){
+			send_error("OUT_OF_RANGE",fields[0]);
+		}
+		else{
+			monitoring_set_clap(numbers[1]);
+			send_ok(fields[0]);
+		}
+	}
+	else if(strcmp(fields[0],"OPEN")==0){ //OPEN,<mA>: dong nho nhat khi dong co chay, 0 la khong kiem tra
+		if(field_count!=2){
+			send_error("BAD_ARGUMENT",fields[0]);
+		}
+		else if(numbers[1]>MONITORING_MINIMUM_CURRENT_MAXIMUM){
+			send_error("OUT_OF_RANGE",fields[0]);
+		}
+		else{
+			monitoring_set_minimum_current(numbers[1]);
+			send_ok(fields[0]);
 		}
 	}
 	else if(strcmp(fields[0],"ADC")==0){ //ADC,<0|1>: ngung hoac cho ADC lay mau tiep, de thu phat hien ADC hong

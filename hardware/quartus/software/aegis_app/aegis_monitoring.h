@@ -11,6 +11,8 @@
 #define MONITORING_TONE_THRESHOLD_MAXIMUM 2000 //mV
 #define MONITORING_CURRENT_LIMIT_MINIMUM 100 //mA
 #define MONITORING_CURRENT_LIMIT_MAXIMUM 4000 //mA
+#define MONITORING_CLAP_THRESHOLD_MAXIMUM 1600 //mV, micro 3,3 V chi dao dong duoc 1650 mV
+#define MONITORING_MINIMUM_CURRENT_MAXIMUM 1000 //mA
 #define MONITORING_HANG_SECONDS_MAXIMUM 20 //Thoi gian gia lap CPU treo dai nhat
 
 void monitoring_initialize(void); //Dua cac tinh nang moi ve trang thai tat
@@ -22,6 +24,11 @@ void monitoring_stop_motor(void); //Cat dong co ngay, goi duoc trong ham ngat
 void monitoring_motor_tick(void); //Tang duty tu tu, goi moi 1 ms trong ngat timer
 unsigned int monitoring_get_motor_duty(void); //Duty dang chay, phan nghin
 int monitoring_motor_is_on(void); //Tra ve 1 neu dong co dang duoc cap duty
+void monitoring_toggle_motor(void); //Bat tat dong co bang nut MKE-M02, bat lai voi duty dung lan truoc
+void monitoring_set_minimum_current(unsigned int milliamperes); //Dong nho nhat khi dong co chay, 0 la khong kiem tra
+int monitoring_current_is_lost(void); //Goi moi 1 ms trong ngat timer, tra ve 1 neu cap PWM ma khong co dong
+void monitoring_set_clap(unsigned int threshold); //Nghe tieng vo tay thay cho tan so, nguong mV, 0 la chi do
+const char *monitoring_get_sound_name(void); //Ten loi am thanh: TONE hoac CLAP
 void monitoring_set_current_limit(unsigned int milliamperes); //Doi gioi han dong dien
 unsigned int monitoring_get_current(void); //Dong dien dong co, mA
 void monitoring_set_tone(unsigned int frequency,unsigned int threshold); //Tan so can tim va nguong mV, nguong 0 la chi do, khong bao loi

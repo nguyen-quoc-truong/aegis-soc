@@ -13,6 +13,9 @@
 #define MONITORING_DEFAULT_CURRENT_LIMIT 1000 //mA
 #define MONITORING_DEFAULT_TONE_FREQUENCY 1000 //Hz
 #define MONITORING_TONE_DISABLED 0xFFFF //Nguong khong bao gio dat toi
+#define MONITORING_DEFAULT_MOTOR_DUTY 400 //Duty khi bat bang nut nhan lan dau, phan nghin
+#define MONITORING_LOST_DUTY_MINIMUM 200 //Duoi 20 % thi dong qua nho, khong kiem tra mat dong
+#define MONITORING_LOST_SAMPLES 512 //Trung binh 512 lan doc, khoang 0,5 giay, de bo nhieu cua ACS712
 #define MONITORING_CYCLES_PER_SECOND 50000000 //Clock 50 MHz
 
 static int active = 0; //1 khi dang doc 3 kenh
@@ -22,6 +25,11 @@ static unsigned int zero_level = 0; //Dien ap cam bien luc dong bang 0, mV
 static unsigned int current_limit = MONITORING_DEFAULT_CURRENT_LIMIT; //mA
 static volatile unsigned int motor_target = 0; //Duty can dat, phan nghin
 static volatile unsigned int motor_duty = 0; //Duty dang chay, phan nghin
+static unsigned int button_duty = MONITORING_DEFAULT_MOTOR_DUTY; //Duty dung lan truoc, phan nghin
+static volatile unsigned int minimum_current = 0; //mA, 0 la khong kiem tra mat dong
+static unsigned int lost_sum = 0; //Tong cac lan doc cam bien dong
+static unsigned int lost_count = 0; //So lan da doc
+static const char *sound_name = "TONE"; //Ten loi am thanh
 
 static void wait_milliseconds(unsigned int duration){ //Cho, vong dieu khien van chay trong ngat timer
 	unsigned int start = control_get_milliseconds(); //Thoi diem bat dau
@@ -90,6 +98,9 @@ int monitoring_set_motor_duty(unsigned int duty){
 	context = alt_irq_disable_all(); //Ngat loi khong duoc chen giua luc kiem tra va luc dat duty
 	if(active && aegis_is_fault()==0){
 		motor_target = duty; //Ngat timer se tang dan toi gia tri nay
+		if(duty!=0){
+			button_duty = duty; //Lan sau nhan nut thi chay lai voi duty nay
+		}
 		result = 0;
 	}
 	alt_irq_enable_all(context);
@@ -125,6 +136,39 @@ int monitoring_motor_is_on(void){
 	return motor_target!=0;
 }
 
+void monitoring_toggle_motor(void){
+	if(monitoring_motor_is_on()){ //Dang chay: phan cung da cat PWM, gio dua duty ve 0
+		monitoring_stop_motor();
+		return;
+	}
+	if(active==0){ //Chua doc cam bien dong thi bat len truoc
+		monitoring_start();
+	}
+	monitoring_set_motor_duty(button_duty); //Khoi dong mem
+}
+
+void monitoring_set_minimum_current(unsigned int milliamperes){
+	minimum_current = milliamperes;
+}
+
+int monitoring_current_is_lost(void){
+	unsigned int sum; //Tong cua 512 lan doc
+	if(minimum_current==0 || sensor_present==0 || motor_duty<MONITORING_LOST_DUTY_MINIMUM || motor_duty!=motor_target){ //Khong can kiem tra, hoac dong co dang tang toc
+		lost_sum = 0;
+		lost_count = 0;
+		return 0;
+	}
+	lost_sum = lost_sum + aegis_read_current_level();
+	lost_count = lost_count + 1;
+	if(lost_count<MONITORING_LOST_SAMPLES){ //Chua du 0,5 giay
+		return 0;
+	}
+	sum = lost_sum;
+	lost_sum = 0;
+	lost_count = 0;
+	return sum<zero_level*MONITORING_LOST_SAMPLES + minimum_current*MONITORING_MILLIVOLTS_PER_AMPERE*MONITORING_LOST_SAMPLES/1000; //So tong voi tong, khong can phep chia trong ngat
+}
+
 void monitoring_set_current_limit(unsigned int milliamperes){
 	current_limit = milliamperes;
 	if(active && sensor_present){ //Chua do muc 0 A thi de monitoring_start ghi
@@ -148,7 +192,20 @@ void monitoring_set_tone(unsigned int frequency,unsigned int threshold){
 	if(threshold==0){ //Chi do bien do, khong bao loi
 		threshold = MONITORING_TONE_DISABLED;
 	}
+	sound_name = "TONE";
 	aegis_set_tone(calculate_tone_coefficient(frequency),threshold);
+}
+
+void monitoring_set_clap(unsigned int threshold){
+	if(threshold==0){ //Chi do bien do, khong bao loi
+		threshold = MONITORING_TONE_DISABLED;
+	}
+	sound_name = "CLAP";
+	aegis_set_tone(0,threshold); //He so 0: phan cung chuyen sang nghe tieng vo tay
+}
+
+const char *monitoring_get_sound_name(void){
+	return sound_name;
 }
 
 unsigned int monitoring_get_tone_level(void){
