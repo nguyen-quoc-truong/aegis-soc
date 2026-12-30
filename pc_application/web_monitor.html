@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AEGIS Web Monitor</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f3f4f6; --surface: #ffffff; --line: #d9dce1; --text: #191919; --muted: #5c6066;
+  --measured: #257de0; --setpoint: #f47230; --stop: #c62828; --run: #00700f; --idle: #5c6066;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #101113; --surface: #191919; --line: #37393d; --text: #efefef; --muted: #a3a6ab;
+    --measured: #338ced; --setpoint: #e76624; --stop: #d64545; --run: #1f8a2f; --idle: #5c6066;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.4 "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1200px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+h1 { font-size: 1.35rem; margin: 0; margin-right: auto; }
+h2 { font-size: 1rem; margin: 0; }
+.badge { padding: 6px 14px; border-radius: 6px; color: #fff; font-weight: 600; background: var(--idle); }
+.badge.RUN { background: var(--run); }
+.badge.FAULT { background: var(--stop); }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.values { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+.values dt { color: var(--muted); font-size: .85rem; }
+.values dd { margin: 0; font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.values small { font-size: .85rem; font-weight: 400; color: var(--muted); }
+.columns { display: grid; grid-template: "charts controls" auto "charts messages" 1fr / 2fr 1fr; gap: 16px; align-items: start; }
+.charts { grid-area: charts; display: grid; gap: 16px; min-width: 0; }
+.controls { grid-area: controls; }
+.messages { grid-area: messages; min-width: 0; }
+.chart-head { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin-bottom: 6px; }
+.key { color: var(--muted); font-size: .85rem; display: flex; align-items: center; gap: 6px; }
+.key i { width: 18px; height: 0; border-top: 3px solid var(--measured); }
+.key i.setpoint { border-top: 3px dashed var(--setpoint); }
+canvas { width: 100%; height: 170px; display: block; }
+canvas.tall { height: 230px; }
+button, input { font: inherit; min-height: 44px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--text); padding: 0 14px; }
+button { font-weight: 600; cursor: pointer; }
+button:hover { border-color: var(--muted); }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--measured); outline-offset: 2px; }
+#stop { background: var(--stop); border-color: var(--stop); color: #fff; font-size: 1.15rem; min-height: 60px; width: 100%; }
+.row { display: grid; grid-template-columns: 1fr 96px 76px; gap: 8px; align-items: center; margin-top: 10px; }
+.row input { width: 100%; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+#note { min-height: 1.4em; margin: 10px 0 0; color: var(--muted); }
+#log { margin: 8px 0 0; padding: 0; list-style: none; font-family: Consolas, monospace; font-size: .85rem; height: 12em; overflow: auto; }
+@media (max-width: 820px) {
+  .columns { grid-template: "controls" "charts" "messages" / 1fr; }
+  .values { grid-template-columns: repeat(3, 1fr); }
+  .values dd { font-size: 1.2rem; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>AEGIS Web Monitor</h1>
+    <span id="fault"></span>
+    <span id="state" class="badge">CONNECTING</span>
+  </header>
+  <dl class="panel values" style="margin:0">
+    <div><dt>Measured</dt><dd><span id="measured">-</span> <small>mV</small></dd></div>
+    <div><dt>Setpoint</dt><dd><span id="setpoint">-</span> <small>mV</small></dd></div>
+    <div><dt>Duty</dt><dd><span id="duty">-</span> <small>%</small></dd></div>
+    <div><dt>Motor duty</dt><dd><span id="motor">-</span> <small>%</small></dd></div>
+    <div><dt>Motor current</dt><dd><span id="current">-</span> <small>mA</small></dd></div>
+    <div><dt>Sound level</dt><dd><span id="sound">-</span> <small>mV</small></dd></div>
+  </dl>
+  <div class="columns">
+    <div class="charts">
+      <section class="panel">
+        <div class="chart-head"><h2>Voltage (mV)</h2><span class="key"><i></i>Measured</span><span class="key"><i class="setpoint"></i>Setpoint</span></div>
+        <canvas id="voltage-chart" class="tall"></canvas>
+      </section>
+      <section class="panel"><div class="chart-head"><h2>Motor current (mA)</h2></div><canvas id="current-chart"></canvas></section>
+      <section class="panel"><div class="chart-head"><h2>Sound level (mV)</h2></div><canvas id="sound-chart"></canvas></section>
+    </div>
+    <section class="panel controls">
+        <button id="stop">STOP</button>
+        <div class="row"><label for="code">Control code</label><input id="code" inputmode="numeric" maxlength="6" autocomplete="off" style="grid-column: span 2"></div>
+        <div class="pair"><button data-command="RUN">Run</button><button data-command="CLEAR">Clear fault</button></div>
+        <div class="row"><label for="set">Setpoint (mV)</label><input id="set" type="number" value="1650"><button data-command="SET" data-input="set">Send</button></div>
+        <div class="row"><label for="monitor-input">Monitoring (0, 1)</label><input id="monitor-input" type="number" value="1"><button data-command="MONITOR" data-input="monitor-input">Send</button></div>
+        <div class="row"><label for="motor-input">Motor duty (0 to 800)</label><input id="motor-input" type="number" value="300"><button data-command="MOTOR" data-input="motor-input">Send</button></div>
+        <div class="row"><label for="clap">Clap stop (mV)</label><input id="clap" type="number" value="600"><button data-command="CLAP" data-input="clap">Send</button></div>
+        <p id="note" role="status">STOP works without a code.</p>
+      </section>
+      <section class="panel messages"><h2>Messages</h2><ul id="log"></ul></section>
+  </div>
+</main>
+<script>
+const WINDOW_MILLISECONDS = 10000; //Do thi hien 10 giay gan nhat
+const element = id => document.getElementById(id);
+let telemetry = []; //Cac dong TELEMETRY gan nhat
+let monitor = []; //Cac dong MONITOR gan nhat
+
+function addPoint(list, point) { //Them 1 diem, bo diem qua cu
+  if (list.length && point.time < list[list.length - 1].time) { //Board vua reset, thoi gian dem lai tu 0
+    list.length = 0;
+  }
+  list.push(point);
+  while (list[0].time < point.time - WINDOW_MILLISECONDS) {
+    list.shift();
+  }
+}
+
+function addMessage(text) { //Dong moi nhat nam tren cung
+  const item = document.createElement("li");
+  item.textContent = text;
+  element("log").prepend(item);
+  while (element("log").children.length > 100) {
+    element("log").lastChild.remove();
+  }
+}
+
+function showState(state, fault) {
+  element("state").textContent = state;
+  element("state").className = "badge " + state;
+  element("fault").textContent = fault && fault !== "NONE" ? "Fault source: " + fault : "";
+}
+
+function handleMessage(message) {
+  if (message.type === "telemetry") {
+    addPoint(telemetry, message);
+    showState(message.state, message.fault);
+    element("measured").textContent = message.measured;
+    element("setpoint").textContent = message.setpoint;
+    element("duty").textContent = (message.duty / 10).toFixed(1);
+  } else if (message.type === "monitor") {
+    addPoint(monitor, message);
+    element("motor").textContent = (message.motor / 10).toFixed(1);
+    element("current").textContent = message.current;
+    element("sound").textContent = message.sound;
+  } else if (message.type === "message") {
+    addMessage(message.text);
+  } else if (message.type === "closed") {
+    showState("CLOSED", "");
+    addMessage("The board connection is closed");
+  }
+}
+
+function niceMaximum(value, minimum) { //Lam tron len so dep de truc khong nhay lien tuc
+  const top = Math.max(value, minimum);
+  const unit = 10 ** Math.floor(Math.log10(top));
+  return [1, 2, 4, 8, 10].map(step => step * unit).find(limit => limit >= top);
+}
+
+function drawChart(id, points, series, maximum) { //Ve 1 do thi duong, truc ngang la giay truoc hien tai
+  const canvas = element(id);
+  const style = getComputedStyle(document.documentElement);
+  const ratio = window.devicePixelRatio || 1;
+  const width = canvas.clientWidth, height = canvas.clientHeight;
+  if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+  }
+  const context = canvas.getContext("2d");
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.clearRect(0, 0, width, height);
+  const left = 44, right = width - 8, top = 8, bottom = height - 22;
+  context.font = "12px Segoe UI, Roboto, sans-serif";
+  context.fillStyle = style.getPropertyValue("--muted");
+  context.strokeStyle = style.getPropertyValue("--line");
+  context.lineWidth = 1;
+  context.textAlign = "right";
+  context.textBaseline = "middle";
+  for (let part = 0; part <= 4; part++) { //5 duong ngang
+    const y = bottom - (bottom - top) * part / 4;
+    context.beginPath();
+    context.moveTo(left, y);
+    context.lineTo(right, y);
+    context.stroke();
+    context.fillText(Math.round(maximum * part / 4), left - 6, y);
+  }
+  context.textBaseline = "top";
+  for (let second = 0; second <= 10; second += 2) { //Moc thoi gian
+    context.textAlign = second === 0 ? "right" : "center";
+    context.fillText(second === 0 ? "now" : "-" + second + " s", right - (right - left) * second / 10, bottom + 6);
+  }
+  if (!points.length) {
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(id === "voltage-chart" ? "Waiting for the board" : "Send Monitoring 1 to measure", (left + right) / 2, (top + bottom) / 2);
+    return;
+  }
+  const newest = points[points.length - 1].time;
+  for (const line of series) {
+    context.beginPath();
+    context.strokeStyle = style.getPropertyValue(line.color);
+    context.lineWidth = 2;
+    context.setLineDash(line.dash || []);
+    points.forEach((point, index) => {
+      const x = right - (right - left) * (newest - point.time) / WINDOW_MILLISECONDS;
+      const y = bottom - (bottom - top) * Math.min(point[line.field], maximum) / maximum;
+      index ? context.lineTo(x, y) : context.moveTo(x, y);
+    });
+    context.stroke();
+  }
+  context.setLineDash([]);
+}
+
+function draw() {
+  drawChart("voltage-chart", telemetry, [{ field: "setpoint", color: "--setpoint", dash: [6, 5] }, { field: "measured", color: "--measured" }], 4000);
+  drawChart("current-chart", monitor, [{ field: "current", color: "--measured" }], niceMaximum(Math.max(0, ...monitor.map(point => point.current)), 200));
+  drawChart("sound-chart", monitor, [{ field: "sound", color: "--measured" }], niceMaximum(Math.max(0, ...monitor.map(point => point.sound)), 200));
+}
+
+async function sendCommand(command) { //Gui 1 lenh cho may chu Python
+  try {
+    const response = await fetch("/command", { method: "POST", body: JSON.stringify({ command: command, code: element("code").value }) });
+    element("note").textContent = command + ": " + await response.text();
+  } catch (error) {
+    element("note").textContent = command + ": the server does not answer";
+  }
+}
+
+element("stop").addEventListener("click", () => sendCommand("STOP"));
+document.querySelectorAll("button[data-command]").forEach(button => button.addEventListener("click", () => {
+  const input = button.dataset.input ? "," + element(button.dataset.input).value : "";
+  sendCommand(button.dataset.command + input);
+}));
+
+const events = new EventSource("/events"); //Tu ket noi lai khi mat mang
+events.onopen = () => { telemetry = []; monitor = []; element("log").replaceChildren(); }; //May chu gui lai cac tin gan nhat
+events.onmessage = event => handleMessage(JSON.parse(event.data));
+events.onerror = () => showState("OFFLINE", "");
+setInterval(draw, 100);
+</script>
+</body>
+</html>
